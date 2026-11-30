@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if product else 'Add' }} product — Rently{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-9">
+
+      <div class="list-head">
+        <div>
+          <h1 class="listing-title">{{ 'Edit product' if product else 'Add a product' }}</h1>
+          <p class="listing-sub">
+            {% if product %}
+              {{ product.title }}
+              · <span class="status status-{{ product.approval_status | lower }}">{{ product.approval_status }}</span>
+              · <a href="{{ url_for('products.product_detail', slug=product.slug) }}">view public page</a>
+            {% else %}
+              New listings are reviewed by an admin before appearing publicly.
+            {% endif %}
+          </p>
+        </div>
+        <a class="btn btn-outline-secondary" href="{{ url_for('seller.my_products') }}">Back to my products</a>
+      </div>
+
+      {# ---------------- Product details form ---------------- #}
+      <form method="POST" novalidate class="card-line mb-4">
+        {{ form.hidden_tag() }}
+
+        <div class="row g-3">
+          <div class="col-md-8">
+            {{ form.title.label(class_="form-label") }}
+            {{ form.title(class_="form-control" + (" is-invalid" if form.title.errors else ""),
+                          placeholder="e.g. Sony A7 III Kit") }}
+            {% for e in form.title.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          </div>
+
+          <div class="col-md-4">
+            {{ form.category_id.label(class_="form-label") }}
+            {{ form.category_id(class_="form-select" + (" is-invalid" if form.category_id.errors else "")) }}
+            {% for e in form.category_id.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          </div>
+
+          <div class="col-12">
+            {{ form.description.label(class_="form-label") }}
+            {{ form.description(class_="form-control" + (" is-invalid" if form.description.errors else ""),
+                                rows="5", placeholder="Condition, included accessories, ideal use cases…") }}
+            {% for e in form.description.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          </div>
+
+          <div class="col-md-4">
+            {{ form.location.label(class_="form-label") }}
+            {{ form.location(class_="form-control" + (" is-invalid" if form.location.errors else ""),
+                             placeholder="City") }}
+            {% for e in form.location.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          </div>
+
+          <div class="col-md-4">
+            {{ form.daily_price.label(class_="form-label") }}
+            {{ form.daily_price(class_="form-control" + (" is-invalid" if form.daily_price.errors else ""), min="0.01", step="0.01") }}
+            {% for e in form.daily_price.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          </div>
+
+          <div class="col-md-4">
+            {{ form.security_deposit.label(class_="form-label") }}
+            {{ form.security_deposit(class_="form-control", min="0", step="0.01") }}
+          </div>
+
+          <div class="col-md-4">
+            {{ form.weekly_price.label(class_="form-label") }}
+            {{ form.weekly_price(class_="form-control" + (" is-invalid" if form.weekly_price.errors else ""), min="0", step="0.01") }}
+            {% for e in form.weekly_price.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          </div>
+
+          <div class="col-md-4">
+            {{ form.monthly_price.label(class_="form-label") }}
+            {{ form.monthly_price(class_="form-control" + (" is-invalid" if form.monthly_price.errors else ""), min="0", step="0.01") }}
+            {% for e in form.monthly_price.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          </div>
+
+          <div class="col-md-3">
+            {{ form.min_rental_days.label(class_="form-label") }}
+            {{ form.min_rental_days(class_="form-control", min="1") }}
+          </div>
+
+          <div class="col-md-3">
+            {{ form.max_rental_days.label(class_="form-label") }}
+            {{ form.max_rental_days(class_="form-control" + (" is-invalid" if form.max_rental_days.errors else ""), min="1") }}
+            {% for e in form.max_rental_days.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          </div>
+
+          <div class="col-12">
+            <div class="form-check">
+              {{ form.is_active(class_="form-check-input") }}
+              {{ form.is_active.label(class_="form-check-label") }}
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          {{ form.submit(class_="btn btn-accent") }}
+        </div>
+      </form>
+
+      {# ---------------- Image gallery (edit mode only) ---------------- #}
+      {% if product %}
+        <div class="card-line">
+          <div class="card-line-header d-flex justify-content-between align-items-center">
+            <h2 class="h6 mb-0">Photos ({{ product.images | length }}/8)</h2>
+          </div>
+
+          {% if product.images %}
+            <div class="img-grid">
+              {% for img in product.images %}
+                <div class="img-item">
+                  <img src="{{ url_for('main.product_media', filename=img.filename) }}" alt="">
+                  {% if img.is_primary %}
+                    <span class="img-cover">Cover</span>
+                  {% endif %}
+                  <div class="img-actions">
+                    {% if not img.is_primary %}
+                      <form method="POST" action="{{ url_for('seller.set_primary_image', image_id=img.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="img-btn" title="Set as cover"><i class="bi bi-star"></i></button>
+                      </form>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('seller.delete_image', image_id=img.id) }}"
+                          onsubmit="return confirm('Remove this image?');">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="img-btn img-btn-danger" title="Remove"><i class="bi bi-trash"></i></button>
+                    </form>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="text-muted small mb-3">No photos yet — listings with photos get rented far more often.</p>
+          {% endif %}
+
+          <form method="POST" action="{{ url_for('seller.upload_images', product_id=product.id) }}"
+                enctype="multipart/form-data" class="upload-form">
+            {{ image_form.hidden_tag() }}
+            <div class="upload-row">
+              {{ image_form.images(class_="form-control", accept="image/png,image/jpeg,image/webp,image/gif") }}
+              {{ image_form.submit(class_="btn btn-outline-secondary", id="uploadBtn") }}
+            </div>
+            <small class="text-muted">PNG, JPEG, WEBP or GIF · max 8 MB each · up to 8 images. Images are resized and re-encoded on upload.</small>
+          </form>
+        </div>
+      {% endif %}
+
+    </div>
+  </div>
+</div>
+{% endblock %}
