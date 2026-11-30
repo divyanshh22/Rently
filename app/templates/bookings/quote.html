@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Review booking — Rently{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+
+      <div class="list-head">
+        <div>
+          <h1 class="listing-title">Review your booking</h1>
+          <p class="listing-sub">Check the details before sending your request.</p>
+        </div>
+        <a class="btn btn-outline-secondary" href="{{ url_for('products.product_detail', slug=product.slug) }}">
+          Back to product
+        </a>
+      </div>
+
+      {% if conflict %}
+        <div class="alert alert-danger" role="alert">
+          <i class="bi bi-exclamation-triangle me-2"></i>{{ conflict }}
+        </div>
+        <a class="btn btn-accent" href="{{ url_for('products.product_detail', slug=product.slug) }}">
+          Choose different dates
+        </a>
+      {% else %}
+
+        <div class="quote-layout">
+          {# ---------- Product summary ---------- #}
+          <div class="quote-product card-line">
+            {% if product.primary_image %}
+              <img src="{{ url_for('main.product_media', filename=product.primary_image.filename) }}"
+                   alt="{{ product.title }}" class="quote-thumb">
+            {% endif %}
+            <div>
+              <span class="p-card-cat">{{ product.category.name }}</span>
+              <h2 class="h5 mb-1">{{ product.title }}</h2>
+              <div class="detail-meta">
+                <span><i class="bi bi-geo-alt"></i> {{ product.location }}</span>
+                <span><i class="bi bi-shop"></i> {{ product.seller.full_name }}</span>
+              </div>
+            </div>
+          </div>
+
+          {# ---------- Server-computed quote ---------- #}
+          <div class="card-line">
+            <h2 class="h6 mb-3">Price breakdown</h2>
+
+            <div class="quote-dates">
+              <div class="spec">
+                <span>Pick-up</span>
+                <strong>{{ price.start_date.strftime('%a, %b %d, %Y') }}</strong>
+              </div>
+              <div class="spec">
+                <span>Return</span>
+                <strong>{{ price.end_date.strftime('%a, %b %d, %Y') }}</strong>
+              </div>
+              <div class="spec">
+                <span>Duration</span>
+                <strong>{{ price.days }} day{{ 's' if price.days != 1 }}</strong>
+              </div>
+            </div>
+
+            <ul class="rate-list mt-4">
+              {% for label, amount in price.lines %}
+                <li><span>{{ label }}</span><strong>${{ '%.2f'|format(amount) }}</strong></li>
+              {% endfor %}
+              <li><span>Security deposit <small>(refunded on return)</small></span>
+                <strong>${{ '%.2f'|format(price.security_deposit) }}</strong></li>
+            </ul>
+
+            <div class="calc-grand">
+              <span>Due if approved</span>
+              <strong>${{ '%.2f'|format(price.total_amount) }}</strong>
+            </div>
+
+            <p class="calc-hint">
+              Nothing is charged now. The owner reviews your request first —
+              you'll complete payment after approval.
+            </p>
+
+            <form method="POST" action="{{ url_for('bookings.create') }}" class="mt-3">
+              {{ form.hidden_tag() }}
+              {{ form.submit(class_="btn btn-accent w-100") }}
+            </form>
+            <p class="calc-hint mt-2">
+              The dates stay reserved for you while the request is pending.
+            </p>
+          </div>
+        </div>
+
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
