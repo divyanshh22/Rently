@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Admin — Rently{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+
+  <div class="list-head">
+    <div>
+      <h1 class="listing-title">Platform overview</h1>
+      <p class="listing-sub">Moderation, refunds and marketplace health</p>
+    </div>
+    <span class="badge-role">ADMIN</span>
+  </div>
+
+  {# ---------- Stat cards ---------- #}
+  <div class="stat-grid">
+    <div class="stat-card">
+      <span class="stat-label">Users</span>
+      <strong class="stat-value">{{ stats.user_count }}</strong>
+      <span class="stat-sub">{{ stats.seller_count }} sellers</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Listings</span>
+      <strong class="stat-value">{{ stats.product_count }}</strong>
+      <span class="stat-sub">{{ stats.pending_products|length }} awaiting review</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Bookings</span>
+      <strong class="stat-value">{{ stats.booking_count }}</strong>
+      <span class="stat-sub">{{ stats.by_status.get('ACTIVE', 0) }} active right now</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Net revenue</span>
+      <strong class="stat-value">${{ '%.0f'|format(stats.net_revenue) }}</strong>
+      <span class="stat-sub">GMV ${{ '%.0f'|format(stats.gmv) }}</span>
+    </div>
+  </div>
+
+  <div class="dash-layout">
+
+    {# ---------- Moderation queue ---------- #}
+    <section class="card-line">
+      <div class="card-line-header">
+        <h2 class="h6 mb-0">Product moderation</h2>
+        <span class="count-pill">{{ stats.pending_products|length }}</span>
+      </div>
+
+      {% if stats.pending_products %}
+        <div class="mini-list">
+          {% for p in stats.pending_products %}
+            <div class="mod-row">
+              <div class="mini-main">
+                <strong>{{ p.title }}</strong>
+                <small>
+                  {{ p.seller.full_name }} · {{ p.category.name }} ·
+                  ${{ '%.0f'|format(p.daily_price) }}/day · {{ p.location }}
+                </small>
+              </div>
+              <div class="mod-actions">
+                <a class="btn btn-sm btn-outline-secondary"
+                   href="{{ url_for('products.product_detail', slug=p.slug) }}" target="_blank">
+                  Preview
+                </a>
+                <form method="POST"
+                      action="{{ url_for('admin.approve_product', product_id=p.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-accent">Approve</button>
+                </form>
+                <form method="POST"
+                      action="{{ url_for('admin.reject_product', product_id=p.id) }}"
+                      onsubmit="return confirm('Reject this listing? The seller can edit and resubmit.');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-danger">Reject</button>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="empty-inline">
+          <i class="bi bi-check2-circle me-1"></i>No listings waiting for review.
+        </p>
+      {% endif %}
+    </section>
+
+    <aside class="dash-side">
+
+      {# ---------- Refund queue ---------- #}
+      <section class="card-line">
+        <div class="card-line-header">
+          <h2 class="h6 mb-0">Refund queue</h2>
+          <span class="count-pill">{{ stats.refund_queue|length }}</span>
+        </div>
+
+        {% if stats.refund_queue %}
+          <div class="mini-list">
+            {% for r in stats.refund_queue %}
+              <div class="mod-row">
+                <div class="mini-main">
+                  <strong>${{ '%.2f'|format(r.amount) }}</strong>
+                  <small>
+                    {{ r.payment.reference_display }} ·
+                    {{ r.payment.payment_type|title }} ·
+                    {{ r.booking.reference }}
+                  </small>
+                  {% if r.reason %}<small class="text-muted">{{ r.reason }}</small>{% endif %}
+                </div>
+                <div class="mod-actions">
+                  <form method="POST"
+                        action="{{ url_for('admin.process_refund', refund_id=r.id) }}"
+                        onsubmit="return confirm('Process this refund of ${{ '%.2f'|format(r.amount) }}?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-accent">Process</button>
+                  </form>
+                  <form method="POST"
+                        action="{{ url_for('admin.reject_refund', refund_id=r.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-outline-danger">Reject</button>
+                  </form>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="empty-inline">
+            <i class="bi bi-check2-circle me-1"></i>No refunds waiting.
+          </p>
+        {% endif %}
+      </section>
+
+      {# ---------- Revenue ---------- #}
+      <section class="card-line mt-4">
+        <h2 class="h6 mb-3">Revenue</h2>
+        <ul class="money-list">
+          <li><span>Gross volume</span><strong>${{ '%.2f'|format(stats.gmv) }}</strong></li>
+          <li><span>Refunded</span><strong class="text-danger">−${{ '%.2f'|format(stats.refunded_total) }}</strong></li>
+          <li class="money-total"><span>Net revenue</span><strong>${{ '%.2f'|format(stats.net_revenue) }}</strong></li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+
+  {# ---------- Recent bookings ---------- #}
+  <section class="card-line mt-4">
+    <div class="card-line-header">
+      <h2 class="h6 mb-0">Recent bookings</h2>
+    </div>
+    {% if stats.recent_bookings %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Reference</th>
+              <th>Product</th>
+              <th>Renter</th>
+              <th>Dates</th>
+              <th class="text-end">Amount</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in stats.recent_bookings %}
+              <tr>
+                <td><code>{{ b.reference }}</code></td>
+                <td>{{ b.product.title }}</td>
+                <td>{{ b.renter.full_name }}</td>
+                <td>{{ b.start_date.strftime('%b %d') }} – {{ b.end_date.strftime('%b %d, %Y') }}</td>
+                <td class="text-end">${{ '%.0f'|format(b.total_amount) }}</td>
+                <td><span class="status status-{{ b.status|lower }}">{{ b.status|title }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-inline">No bookings yet.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
