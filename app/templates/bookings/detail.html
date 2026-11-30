@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Booking {{ booking.reference }} — Rently{% endblock %}
+
+{% block content %}
+<nav class="crumbs container" aria-label="Breadcrumb">
+  <a href="{{ url_for('main.index') }}">Home</a>
+  <i class="bi bi-chevron-right"></i>
+  <a href="{{ url_for('bookings.my_bookings') }}">My bookings</a>
+  <i class="bi bi-chevron-right"></i>
+  <span>{{ booking.reference }}</span>
+</nav>
+
+<div class="container py-5">
+  <div class="list-head">
+    <div>
+      <h1 class="listing-title">Booking {{ booking.reference }}</h1>
+      <p class="listing-sub">
+        Requested {{ booking.created_at.strftime('%b %d, %Y · %H:%M') }}
+      </p>
+    </div>
+    <span class="status status-{{ booking.status|lower }} status-lg">{{ booking.status|title }}</span>
+  </div>
+
+  {% if booking.reject_reason and booking.status == 'REJECTED' %}
+    <div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>
+      Rejected: {{ booking.reject_reason }}</div>
+  {% endif %}
+  {% if booking.cancel_reason and booking.status == 'CANCELLED' %}
+    <div class="alert alert-secondary"><i class="bi bi-slash-circle me-2"></i>
+      Cancelled: {{ booking.cancel_reason }}</div>
+  {% endif %}
+
+  <div class="quote-layout">
+
+    {# ---------- Left: product + rental facts ---------- #}
+    <div>
+      <div class="quote-product card-line">
+        {% if booking.product.primary_image %}
+          <img src="{{ url_for('main.product_media', filename=booking.product.primary_image.filename) }}"
+               alt="{{ booking.product.title }}" class="quote-thumb">
+        {% endif %}
+        <div>
+          <span class="p-card-cat">{{ booking.product.category.name }}</span>
+          <h2 class="h5 mb-1">
+            <a href="{{ url_for('products.product_detail', slug=booking.product.slug) }}" class="text-reset">
+              {{ booking.product.title }}
+            </a>
+          </h2>
+          <div class="detail-meta">
+            <span><i class="bi bi-geo-alt"></i> {{ booking.product.location }}</span>
+            <span><i class="bi bi-person"></i> Owner: {{ booking.product.seller.full_name }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-line">
+        <h2 class="h6 mb-3">Rental period</h2>
+        <div class="quote-dates">
+          <div class="spec">
+            <span>Pick-up</span>
+            <strong>{{ booking.start_date.strftime('%a, %b %d, %Y') }}</strong>
+          </div>
+          <div class="spec">
+            <span>Return</span>
+            <strong>{{ booking.end_date.strftime('%a, %b %d, %Y') }}</strong>
+          </div>
+          <div class="spec">
+            <span>Duration</span>
+            <strong>{{ booking.rental_days }} day{{ 's' if booking.rental_days != 1 }}</strong>
+          </div>
+        </div>
+      </div>
+
+      {# ---------- Status timeline (audit trail) ---------- #}
+      <div class="card-line">
+        <h2 class="h6 mb-3">Status history</h2>
+        <ol class="timeline">
+          {% for h in booking.status_history %}
+            <li class="timeline-item">
+              <span class="timeline-dot"></span>
+              <div>
+                <strong>
+                  {% if h.old_status %}{{ h.old_status|title }} → {% endif %}{{ h.new_status|title }}
+                </strong>
+                {% if h.note %}<div class="timeline-note">{{ h.note }}</div>{% endif %}
+                <time>
+                  {{ h.created_at.strftime('%b %d, %Y · %H:%M') }}
+                  {% if h.changed_by_user %} · by {{ h.changed_by_user.full_name }}{% endif %}
+                </time>
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      </div>
+    </div>
+
+    {# ---------- Right: money + actions ---------- #}
+    <aside class="detail-side">
+      <div class="price-card">
+        <h2 class="h6 mb-3">Payment summary</h2>
+        <ul class="rate-list">
+          <li><span>Rental ({{ booking.rental_days }} days)</span>
+            <strong>${{ '%.2f'|format(booking.rental_price) }}</strong></li>
+          {% if booking.additional_charges %}
+            <li><span>Additional charges</span>
+              <strong>${{ '%.2f'|format(booking.additional_charges) }}</strong></li>
+          {% endif %}
+          <li class="rate-deposit"><span>Security deposit <small>(refunded on return)</small></span>
+            <strong>${{ '%.2f'|format(booking.security_deposit) }}</strong></li>
+        </ul>
+        <div class="calc-grand">
+          <span>Total</span><strong>${{ '%.2f'|format(booking.total_amount) }}</strong>
+        </div>
+
+        {% if paid %}
+          <div class="pay-ok mt-3">
+            <i class="bi bi-shield-check"></i>
+            <div>
+              <strong>Payment verified</strong>
+              <small>
+                <a href="{{ url_for('payments.checkout', reference=booking.reference) }}">View receipt</a>
+              </small>
+            </div>
+          </div>
+        {% elif can_pay %}
+          <a class="btn btn-accent w-100 mt-3" href="{{ url_for('payments.checkout', reference=booking.reference) }}">
+            <i class="bi bi-credit-card me-1"></i>Pay ${{ '%.2f'|format(booking.total_amount) }}
+          </a>
+          <p class="calc-hint mt-2">Payment unlocks the owner's hand-over step.</p>
+        {% elif booking.status == 'APPROVED' %}
+          <p class="calc-hint mt-3">
+            {% if current_user.id == booking.product.seller_id %}
+              Waiting for the renter to pay — you can hand over once payment is verified.
+            {% else %}
+              Payment pending — the renter has been notified.
+            {% endif %}
+          </p>
+        {% endif %}
+
+        {% if can_cancel %}
+          <form method="POST" action="{{ url_for('bookings.cancel', reference=booking.reference) }}"
+                class="mt-4" onsubmit="return confirm('Cancel this booking?');">
+            {{ cancel_form.hidden_tag() }}
+            <label class="form-label" for="cancelReason">Reason (optional)</label>
+            {{ cancel_form.reason(class_="form-control mb-2", id="cancelReason",
+                                 placeholder="Plans changed, found another item…") }}
+            {{ cancel_form.submit(class_="btn btn-outline-danger w-100") }}
+          </form>
+        {% elif booking.status == 'PENDING' %}
+          <p class="calc-hint mt-3">Waiting for the owner to approve or reject.</p>
+        {% elif booking.status == 'ACTIVE' %}
+          <p class="calc-hint mt-3">Rental in progress — return it by {{ booking.end_date.strftime('%b %d') }}.</p>
+        {% elif booking.status == 'COMPLETED' %}
+          <p class="calc-hint mt-3">Completed — thanks for renting with Rently!</p>
+        {% endif %}
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
