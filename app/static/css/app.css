@@ -1,0 +1,84 @@
+/* ===================================================================
+   PHASE 7 — WISHLIST & REVIEWS (HEARTS, VERIFIED TAGS, REVIEW FORMS)
+   =================================================================== */
+.wish-form {
+  display: inline-block;
+  margin: 0 0 var(--s-3) 0;
+  padding: var(--s-2) 0;
+}
+.wish-form .wish-btn {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  font-size: 1.2rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wish-form .wish-btn .bi-heart {
+  font-size: 1.4rem;
+  transition: color 0.2s;
+}
+.wish-form .wished .bi-heart {
+  color: var(--accent);
+}
+.wish-form .wished .bi-heart::before {
+  content: "";
+}
+.wish-form .wished .bi-heart::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.wish-form .wished .bi-heart::after {
+  opacity: 1;
+}
+.review-form {
+  margin-top: var(--s-4);
+}
+.review-form-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-bottom: var(--s-2);
+}
+.review-form-head .star-picker {
+  display: flex;
+  gap: 4px;
+}
+.review-form-head .star-picker span {
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-size: 1.5rem;
+}
+.review-form-head .star-picker span:hover {
+  color: var(--accent);
+}
+.review-form-head .review-stars {
+  display: flex;
+  gap: 2px;
+  margin-top: 4px;
+}
+.review-form-head .review-stars span {
+  color: var(--accent);
+}
+.review-form-head .review-stars i {
+  display: block;
+}
+.review-del {
+  margin-top: 4px;
+}
+.review-del i {
+  color: var(--danger);
+  cursor: pointer;
+  font-size: 1.1rem;
+}
