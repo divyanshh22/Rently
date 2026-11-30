@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}My bookings — Rently{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="list-head">
+    <div>
+      <h1 class="listing-title">My bookings</h1>
+      <p class="listing-sub">{{ bookings|length }} booking{{ 's' if bookings|length != 1 }}</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('products.product_list') }}">Browse products</a>
+  </div>
+
+  {# ---------- Status filter tabs ---------- #}
+  <ul class="tabs">
+    <li>
+      <a class="tab {{ 'active' if not active_status }}"
+         href="{{ url_for('bookings.my_bookings') }}">All</a>
+    </li>
+    {% for s in ['PENDING', 'APPROVED', 'ACTIVE', 'COMPLETED', 'REJECTED', 'CANCELLED'] %}
+      <li>
+        <a class="tab {{ 'active' if active_status == s }}"
+           href="{{ url_for('bookings.my_bookings', status=s) }}">{{ s|title }}</a>
+      </li>
+    {% endfor %}
+  </ul>
+
+  {% if bookings %}
+    <div class="booking-list">
+      {% for b in bookings %}
+        <a class="booking-row" href="{{ url_for('bookings.detail', reference=b.reference) }}">
+          {% if b.product.primary_image %}
+            <img src="{{ url_for('main.product_media', filename=b.product.primary_image.filename) }}"
+                 alt="" class="cell-thumb">
+          {% else %}
+            <span class="cell-thumb cell-thumb-empty"><i class="bi bi-image"></i></span>
+          {% endif %}
+
+          <div class="booking-main">
+            <strong>{{ b.product.title }}</strong>
+            <small>
+              {{ b.reference }} ·
+              {{ b.start_date.strftime('%b %d') }} – {{ b.end_date.strftime('%b %d, %Y') }} ·
+              {{ b.rental_days }} day{{ 's' if b.rental_days != 1 }}
+            </small>
+          </div>
+
+          <div class="booking-price">
+            <strong>${{ '%.0f'|format(b.total_amount) }}</strong>
+            <small>total</small>
+          </div>
+
+          <span class="status status-{{ b.status|lower }}">{{ b.status|title }}</span>
+          <i class="bi bi-chevron-right booking-go"></i>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <i class="bi bi-calendar-x"></i>
+      <h3>No bookings yet</h3>
+      <p>When you rent something, your requests show up here.</p>
+      <a class="btn btn-accent" href="{{ url_for('products.product_list') }}">Find something to rent</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
