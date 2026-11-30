@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Booking requests — Rently{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="list-head">
+    <div>
+      <h1 class="listing-title">Booking requests</h1>
+      <p class="listing-sub">
+        {{ counters.get('PENDING', 0) }} waiting for your decision
+      </p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('seller.my_products') }}">My products</a>
+  </div>
+
+  {# ---------- Status filter tabs ---------- #}
+  <ul class="tabs">
+    <li><a class="tab {{ 'active' if not active_status }}"
+           href="{{ url_for('seller.booking_requests') }}">All</a></li>
+    {% for s in ['PENDING', 'APPROVED', 'ACTIVE', 'COMPLETED', 'REJECTED', 'CANCELLED'] %}
+      <li><a class="tab {{ 'active' if active_status == s }}"
+             href="{{ url_for('seller.booking_requests', status=s) }}">{{ s|title }}</a></li>
+    {% endfor %}
+  </ul>
+
+  {% if bookings %}
+    <div class="booking-list">
+      {% for b in bookings %}
+        <div class="booking-row booking-row-admin">
+          {% if b.product.primary_image %}
+            <img src="{{ url_for('main.product_media', filename=b.product.primary_image.filename) }}"
+                 alt="" class="cell-thumb">
+          {% else %}
+            <span class="cell-thumb cell-thumb-empty"><i class="bi bi-image"></i></span>
+          {% endif %}
+
+          <div class="booking-main">
+            <strong>
+              <a href="{{ url_for('products.product_detail', slug=b.product.slug) }}" class="text-reset">
+                {{ b.product.title }}
+              </a>
+            </strong>
+            <small>
+              {{ b.reference }} · {{ b.renter.full_name }} ·
+              {{ b.start_date.strftime('%b %d') }} – {{ b.end_date.strftime('%b %d, %Y') }} ·
+              {{ b.rental_days }} day{{ 's' if b.rental_days != 1 }}
+            </small>
+          </div>
+
+          <div class="booking-price">
+            <strong>${{ '%.0f'|format(b.total_amount) }}</strong>
+            <small>total</small>
+          </div>
+
+          <span class="status status-{{ b.status|lower }}">{{ b.status|title }}</span>
+
+          {# ---------- Actions (only legal transitions are offered) ---------- #}
+          <div class="booking-actions">
+            {% if b.status == 'PENDING' %}
+              <form method="POST"
+                    action="{{ url_for('seller.decide_booking', booking_id=b.id, action='approve') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-accent">Approve</button>
+              </form>
+
+              <details class="reject-details">
+                <summary class="btn btn-sm btn-outline-danger">Reject</summary>
+                <form method="POST"
+                      action="{{ url_for('seller.decide_booking', booking_id=b.id, action='reject') }}"
+                      class="reject-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="text" name="reason" class="form-control form-control-sm mb-2"
+                         maxlength="255" required placeholder="Why? (renter sees this)">
+                  <button class="btn btn-sm btn-outline-danger w-100">Confirm reject</button>
+                </form>
+              </details>
+
+            {% elif b.status == 'APPROVED' %}
+              <form method="POST"
+                    action="{{ url_for('seller.decide_booking', booking_id=b.id, action='activate') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-accent" title="Mark as handed over">
+                  <i class="bi bi-box-arrow-right me-1"></i>Hand over
+                </button>
+              </form>
+              <form method="POST"
+                    action="{{ url_for('seller.decide_booking', booking_id=b.id, action='cancel') }}"
+                    onsubmit="return confirm('Cancel this approved booking?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-secondary">Cancel</button>
+              </form>
+
+            {% elif b.status == 'ACTIVE' %}
+              <form method="POST"
+                    action="{{ url_for('seller.decide_booking', booking_id=b.id, action='complete') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-accent" title="Mark as returned">
+                  <i class="bi bi-check2-circle me-1"></i>Returned
+                </button>
+              </form>
+
+            {% else %}
+              <span class="text-muted small">No actions</span>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <i class="bi bi-inbox"></i>
+      <h3>No {{ active_status|lower if active_status else '' }} bookings</h3>
+      <p>Requests from renters appear here in real time.</p>
+      <a class="btn btn-outline-secondary" href="{{ url_for('seller.my_products') }}">My products</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
