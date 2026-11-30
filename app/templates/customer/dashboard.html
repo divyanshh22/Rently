@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Rently{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+
+  {# ---------- Header ---------- #}
+  <div class="list-head">
+    <div>
+      <h1 class="listing-title">Hi {{ current_user.full_name.split()[0] }}</h1>
+      <p class="listing-sub">Your rentals at a glance</p>
+    </div>
+    <a class="btn btn-accent" href="{{ url_for('products.product_list') }}">
+      <i class="bi bi-search me-1"></i>Find something to rent
+    </a>
+  </div>
+
+  {# ---------- Stat cards ---------- #}
+  <div class="stat-grid">
+    <div class="stat-card">
+      <span class="stat-label">Active rentals</span>
+      <strong class="stat-value">{{ stats.active }}</strong>
+      <span class="stat-sub">in your hands right now</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Upcoming</span>
+      <strong class="stat-value">{{ stats.upcoming }}</strong>
+      <span class="stat-sub">approved, not started</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Awaiting owner</span>
+      <strong class="stat-value">{{ stats.pending }}</strong>
+      <span class="stat-sub">requests under review</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Total spent</span>
+      <strong class="stat-value">${{ '%.0f'|format(stats.spent) }}</strong>
+      <span class="stat-sub">
+        {% if stats.refunded %}${{ '%.0f'|format(stats.refunded) }} refunded{% else %}lifetime payments{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <div class="dash-layout">
+
+    {# ---------- Recent bookings ---------- #}
+    <section class="card-line">
+      <div class="card-line-header">
+        <h2 class="h6 mb-0">Recent bookings</h2>
+        <a class="small" href="{{ url_for('bookings.my_bookings') }}">View all</a>
+      </div>
+
+      {% if stats.recent %}
+        <div class="mini-list">
+          {% for b in stats.recent %}
+            <a class="mini-row" href="{{ url_for('bookings.detail', reference=b.reference) }}">
+              <div class="mini-main">
+                <strong>{{ b.product.title }}</strong>
+                <small>
+                  {{ b.reference }} · {{ b.start_date.strftime('%b %d') }} – {{ b.end_date.strftime('%b %d, %Y') }}
+                </small>
+              </div>
+              <div class="mini-amount">
+                <strong>${{ '%.0f'|format(b.total_amount) }}</strong>
+              </div>
+              <span class="status status-{{ b.status|lower }}">{{ b.status|title }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-calendar-x"></i>
+          <h3>No bookings yet</h3>
+          <p>Your rental requests will show up here.</p>
+          <a class="btn btn-accent" href="{{ url_for('products.product_list') }}">Browse products</a>
+        </div>
+      {% endif %}
+    </section>
+
+    {# ---------- Side: shortcuts ---------- #}
+    <aside class="dash-side">
+      <section class="card-line">
+        <h2 class="h6 mb-3">Shortcuts</h2>
+        <ul class="shortcut-list">
+          <li>
+            <a href="{{ url_for('bookings.my_bookings') }}">
+              <i class="bi bi-calendar-check"></i>
+              <span>My bookings</span>
+              <strong>{{ stats.total_bookings }}</strong>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('products.product_list') }}">
+              <i class="bi bi-heart"></i>
+              <span>Saved products</span>
+              <strong>{{ stats.wishlist_count }}</strong>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('auth.profile') }}">
+              <i class="bi bi-star"></i>
+              <span>Reviews written</span>
+              <strong>{{ stats.review_count }}</strong>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <section class="card-line">
+        <h2 class="h6 mb-3">Rental history</h2>
+        <div class="history-bars">
+          {% set max = [stats.completed, stats.active, stats.upcoming, stats.pending, 1] | max %}
+          {% for label, n in [('Completed', stats.completed), ('Active', stats.active),
+                              ('Upcoming', stats.upcoming), ('Pending', stats.pending)] %}
+            <div class="history-row">
+              <span>{{ label }}</span>
+              <div class="history-track">
+                <div class="history-fill" style="width: {{ (n * 100 / max) | round | int }}%"></div>
+              </div>
+              <strong>{{ n }}</strong>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}
