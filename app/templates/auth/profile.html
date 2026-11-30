@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}My profile — Rently{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-7">
+
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="avatar-lg">{{ user.full_name[:1] | upper }}</div>
+        <div>
+          <h1 class="h4 mb-1">{{ user.full_name }}</h1>
+          <span class="badge-role">{{ user.role_name }}</span>
+        </div>
+      </div>
+
+      <div class="card-line">
+        <div class="card-line-header">
+          <h2 class="h6 mb-0">Account details</h2>
+        </div>
+        <form method="POST" novalidate>
+          {{ form.hidden_tag() }}
+          <div class="row g-3">
+            <div class="col-md-6">
+              {{ form.full_name.label(class_="form-label") }}
+              {{ form.full_name(class_="form-control" + (" is-invalid" if form.full_name.errors else "")) }}
+              {% for e in form.full_name.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              {{ form.phone.label(class_="form-label") }}
+              {{ form.phone(class_="form-control") }}
+            </div>
+            <div class="col-12">
+              {{ form.location.label(class_="form-label") }}
+              {{ form.location(class_="form-control") }}
+            </div>
+            <div class="col-12">
+              {{ form.submit(class_="btn btn-accent") }}
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div class="card-line mt-4">
+        <div class="card-line-header">
+          <h2 class="h6 mb-0">Login information</h2>
+        </div>
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Username</dt><dd class="col-sm-8">{{ user.username }}</dd>
+          <dt class="col-sm-4">E-mail</dt><dd class="col-sm-8">{{ user.email }}</dd>
+          <dt class="col-sm-4">Password</dt>
+          <dd class="col-sm-8">
+            <a href="{{ url_for('auth.change_password') }}">Change password</a>
+          </dd>
+          <dt class="col-sm-4">Member since</dt>
+          <dd class="col-sm-8">{{ user.created_at.strftime('%B %Y') }}</dd>
+        </dl>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
