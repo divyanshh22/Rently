@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}My products — Rently{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="list-head">
+    <div>
+      <h1 class="listing-title">My products</h1>
+      <p class="listing-sub">
+        {{ products | length }} listing{{ 's' if products | length != 1 }}
+        · <a href="{{ url_for('seller.add_product') }}">add a new product</a>
+      </p>
+    </div>
+    <a class="btn btn-accent" href="{{ url_for('seller.add_product') }}">
+      <i class="bi bi-plus-lg me-1"></i> Add product
+    </a>
+  </div>
+
+  {% if products %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Status</th>
+            <th>Price / day</th>
+            <th>Views</th>
+            <th>Visibility</th>
+            <th>Listed</th>
+            <th class="ta-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in products %}
+            <tr>
+              <td>
+                <div class="cell-product">
+                  {% if p.primary_image %}
+                    <img src="{{ url_for('main.product_media', filename=p.primary_image.filename) }}"
+                         alt="" class="cell-thumb">
+                  {% else %}
+                    <span class="cell-thumb cell-thumb-empty"><i class="bi bi-image"></i></span>
+                  {% endif %}
+                  <div>
+                    <strong>{{ p.title }}</strong>
+                    <small>{{ p.category.name }} · {{ p.location }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <span class="status status-{{ p.approval_status | lower }}">
+                  {{ p.approval_status }}
+                </span>
+              </td>
+              <td>${{ '%.0f'|format(p.daily_price) }}</td>
+              <td>{{ p.views_count }}</td>
+              <td>
+                <span class="status {{ 'status-active' if p.is_active else 'status-inactive' }}">
+                  {{ 'Active' if p.is_active else 'Hidden' }}
+                </span>
+              </td>
+              <td>{{ p.created_at.strftime('%b %d, %Y') }}</td>
+              <td class="ta-right">
+                <div class="row-actions">
+                  <a class="btn btn-sm btn-outline-secondary"
+                     href="{{ url_for('seller.edit_product', product_id=p.id) }}">
+                    <i class="bi bi-pencil me-1"></i>Edit
+                  </a>
+                  <form method="POST" action="{{ url_for('seller.delete_product', product_id=p.id) }}"
+                        onsubmit="return confirm('Delete “{{ p.title }}” permanently? This cannot be undone.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <i class="bi bi-box-seam"></i>
+      <h3>You haven't listed anything yet</h3>
+      <p>Add your first product and start earning from things you already own.</p>
+      <a class="btn btn-accent" href="{{ url_for('seller.add_product') }}">Add your first product</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
