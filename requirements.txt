@@ -1,0 +1,20 @@
+# --- Web framework ---
+Flask>=3.0,<4
+Flask-SQLAlchemy>=3.1,<4
+Flask-Migrate>=4.0,<5
+Flask-Login>=0.6,<1
+Flask-WTF>=1.2,<2
+
+# --- MySQL driver (pure Python, easy install on Windows) ---
+PyMySQL>=1.1,<2
+cryptography>=42          # required by MySQL 8 default auth plugin (caching_sha2_password)
+
+# --- Environment & validation ---
+python-dotenv>=1.0,<2
+email-validator>=2.1,<3   # Flask-WTF email field validation
+
+# --- File uploads (image validation in Phase 4) ---
+Pillow>=10.3,<12
+
+# --- Testing ---
+pytest>=8.2,<9
