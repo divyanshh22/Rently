@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Payment — Booking {{ booking.reference }}{% endblock %}
+
+{% block content %}
+<nav class="crumbs container" aria-label="Breadcrumb">
+  <a href="{{ url_for('main.index') }}">Home</a>
+  <i class="bi bi-chevron-right"></i>
+  <a href="{{ url_for('bookings.my_bookings') }}">My bookings</a>
+  <i class="bi bi-chevron-right"></i>
+  <a href="{{ url_for('bookings.detail', reference=booking.reference) }}">{{ booking.reference }}</a>
+  <i class="bi bi-chevron-right"></i>
+  <span>Payment</span>
+</nav>
+
+<div class="container py-5">
+  <div class="list-head">
+    <div>
+      <h1 class="listing-title">
+        {% if paid %}Payment receipt{% else %}Complete your payment{% endif %}
+      </h1>
+      <p class="listing-sub">Booking {{ booking.reference }} · {{ booking.product.title }}</p>
+    </div>
+    {% if paid %}
+      <span class="status status-approved status-lg"><i class="bi bi-check-circle me-1"></i>Paid</span>
+    {% else %}
+      <span class="status status-pending status-lg">Payment due</span>
+    {% endif %}
+  </div>
+
+  <div class="quote-layout">
+
+    {# ---------- Left: order + payment records ---------- #}
+    <div>
+      <div class="quote-product card-line">
+        {% if booking.product.primary_image %}
+          <img src="{{ url_for('main.product_media', filename=booking.product.primary_image.filename) }}"
+               alt="{{ booking.product.title }}" class="quote-thumb">
+        {% endif %}
+        <div>
+          <span class="p-card-cat">{{ booking.product.category.name }}</span>
+          <h2 class="h5 mb-1">{{ booking.product.title }}</h2>
+          <div class="detail-meta">
+            <span><i class="bi bi-calendar"></i>
+              {{ booking.start_date.strftime('%b %d') }} – {{ booking.end_date.strftime('%b %d, %Y') }}
+            </span>
+            <span><i class="bi bi-person"></i> {{ booking.renter.full_name }}</span>
+          </div>
+        </div>
+      </div>
+
+      {# ---------- Payment records ---------- #}
+      <div class="card-line">
+        <h2 class="h6 mb-3">Payment records</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Reference</th>
+                <th class="text-end">Amount</th>
+                <th>Status</th>
+                <th>Paid</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in payments %}
+                <tr>
+                  <td>{{ p.payment_type|title }}</td>
+                  <td><code>{{ p.reference_display }}</code></td>
+                  <td class="text-end">${{ '%.2f'|format(p.amount) }}</td>
+                  <td>
+                    <span class="status status-{{ p.status|lower }}">{{ p.status|title }}</span>
+                  </td>
+                  <td>{{ p.paid_at.strftime('%b %d, %Y · %H:%M') if p.paid_at else '—' }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="5" class="text-muted">No payment attempts yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {# ---------- Refunds ---------- #}
+      {% if refunds %}
+        <div class="card-line">
+          <h2 class="h6 mb-3">Refunds</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Reason</th>
+                  <th>Processed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in refunds %}
+                  <tr>
+                    <td>${{ '%.2f'|format(r.amount) }}</td>
+                    <td><span class="status status-{{ 'approved' if r.status == 'PROCESSED' else ('rejected' if r.status == 'REJECTED' else 'pending') }}">
+                      {{ r.status|title }}</span></td>
+                    <td>{{ r.reason or '—' }}</td>
+                    <td>{{ r.processed_at.strftime('%b %d, %Y') if r.processed_at else 'Awaiting platform' }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    {# ---------- Right: pay form / status ---------- #}
+    <aside class="detail-side">
+      <div class="price-card">
+        <h2 class="h6 mb-3">{% if paid %}Amount paid{% else %}Amount due{% endif %}</h2>
+
+        <ul class="rate-list">
+          <li><span>Rental ({{ booking.rental_days }} days)</span>
+            <strong>${{ '%.2f'|format(booking.rental_price + booking.additional_charges) }}</strong></li>
+          {% if booking.security_deposit > 0 %}
+            <li class="rate-deposit"><span>Security deposit <small>(refunded on return)</small></span>
+              <strong>${{ '%.2f'|format(booking.security_deposit) }}</strong></li>
+          {% endif %}
+        </ul>
+
+        <div class="calc-grand">
+          <span>Total</span><strong>${{ '%.2f'|format(booking.total_amount) }}</strong>
+        </div>
+
+        {% if paid %}
+          <div class="pay-ok">
+            <i class="bi bi-shield-check"></i>
+            <div>
+              <strong>Payment verified</strong>
+              <small>Recorded server-side after gateway verification.</small>
+            </div>
+          </div>
+          <a class="btn btn-outline-secondary w-100 mt-3"
+             href="{{ url_for('bookings.detail', reference=booking.reference) }}">
+            Back to booking
+          </a>
+
+        {% elif can_pay %}
+          <form method="POST" action="{{ url_for('payments.pay', reference=booking.reference) }}"
+                class="pay-form mt-3">
+            {{ form.hidden_tag() }}
+            <label class="form-label" for="card_number">Card number</label>
+            {{ form.card_number(class_="form-control mb-1", id="card_number",
+                                placeholder="4242 4242 4242 4242", inputmode="numeric",
+                                autocomplete="cc-number") }}
+            <div class="form-text mb-3">{{ form.card_number.description }}</div>
+            {{ form.submit(class_="btn btn-accent w-100") }}
+          </form>
+          <p class="calc-hint mt-2">
+            <i class="bi bi-lock me-1"></i>
+            The card number is sent to the gateway only — it is never stored.
+          </p>
+
+        {% else %}
+          <p class="calc-hint mt-3">
+            <i class="bi bi-hourglass-split me-1"></i>
+            Waiting for the renter to pay.
+          </p>
+          <a class="btn btn-outline-secondary w-100 mt-2"
+             href="{{ url_for('bookings.detail', reference=booking.reference) }}">
+            Back to booking
+          </a>
+        {% endif %}
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
