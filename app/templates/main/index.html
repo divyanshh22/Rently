@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% from "macros/product_card.html" import product_card %}
+{% block title %}Rently — Rent anything from people near you{% endblock %}
+
+{% block content %}
+<!-- ================= HERO ================= -->
+<section class="hero">
+  <div class="container hero-inner">
+    <span class="hero-eyebrow">Product rental marketplace</span>
+    <h1 class="hero-title">Rent anything,<br>from people near you.</h1>
+    <p class="hero-sub">
+      Camera kits for the weekend. A sofa for the month. Tools for one job.
+      Get what you need — without buying it.
+    </p>
+
+    <form class="hero-search" action="{{ url_for('products.product_list') }}" method="GET">
+      <div class="hs-field hs-grow">
+        <i class="bi bi-search hs-icon"></i>
+        <input type="search" name="q" class="hs-input" placeholder="What do you need? (e.g. camera, sofa, drill)">
+      </div>
+      <div class="hs-field hs-cat">
+        <select name="category" class="hs-input hs-select">
+          <option value="">All categories</option>
+          {% for c in categories %}
+            <option value="{{ c.slug }}">{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-accent hs-btn">Search</button>
+    </form>
+
+    <div class="hero-stats">
+      <div><strong>{{ stats.products }}</strong><span>rentable products</span></div>
+      <div><strong>{{ stats.owners }}</strong><span>verified owners</span></div>
+      <div><strong>{{ stats.categories }}</strong><span>categories</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CATEGORIES ================= -->
+<section class="section" id="categories">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">Browse by category</h2>
+        <p class="section-sub">Eight categories, hundreds of things you can rent instead of buying.</p>
+      </div>
+    </div>
+
+    <div class="cat-grid">
+      {% for c in categories %}
+        <a class="cat-tile" href="{{ url_for('products.product_list', category=c.slug) }}">
+          <span class="cat-icon"><i class="bi bi-{{ c.icon }}"></i></span>
+          <span class="cat-name">{{ c.name }}</span>
+          <span class="cat-count">{{ cat_counts.get(c.id, 0) }} items</span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ================= POPULAR ================= -->
+<section class="section section-alt">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">Popular right now</h2>
+        <p class="section-sub">The products other renters keep coming back to.</p>
+      </div>
+      <a class="section-link" href="{{ url_for('products.product_list', sort='popular') }}">
+        View all <i class="bi bi-arrow-right"></i>
+      </a>
+    </div>
+
+    <div class="p-grid">
+      {% for p in popular %}
+        {{ product_card(p, busy=(p.id in busy_ids), wished=(p.id in wished_ids)) }}
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-box-seam"></i>
+          <p>No products listed yet.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ================= RECENT ================= -->
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">Recently added</h2>
+        <p class="section-sub">Fresh listings from owners in your area.</p>
+      </div>
+      <a class="section-link" href="{{ url_for('products.product_list') }}">
+        View all <i class="bi bi-arrow-right"></i>
+      </a>
+    </div>
+
+    <div class="p-grid">
+      {% for p in recent %}
+        {{ product_card(p, busy=(p.id in busy_ids), wished=(p.id in wished_ids)) }}
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-box-seam"></i>
+          <p>No products listed yet.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ================= HOW IT WORKS ================= -->
+<section class="section section-alt" id="how-it-works">
+  <div class="container">
+    <div class="section-head center">
+      <div>
+        <h2 class="section-title">How it works</h2>
+        <p class="section-sub">Three steps between you and the thing you need.</p>
+      </div>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <span class="step-num">1</span>
+        <h3>Find it</h3>
+        <p>Search by name, category, city or price. Check real availability for your dates.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">2</span>
+        <h3>Book it</h3>
+        <p>Pick your rental dates, see the full price breakdown and send a booking request.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">3</span>
+        <h3>Use it</h3>
+        <p>The owner approves, you pay securely, you enjoy your rental — then return it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= BENEFITS ================= -->
+<section class="section">
+  <div class="container">
+    <div class="section-head center">
+      <div>
+        <h2 class="section-title">Why rent instead of buy?</h2>
+        <p class="section-sub">Less money, less clutter, more flexibility.</p>
+      </div>
+    </div>
+
+    <div class="benefits">
+      <div class="benefit">
+        <span class="benefit-icon"><i class="bi bi-wallet2"></i></span>
+        <h3>Save money</h3>
+        <p>Pay for the days you actually use it instead of the full price tag.</p>
+      </div>
+      <div class="benefit">
+        <span class="benefit-icon"><i class="bi bi-shield-check"></i></span>
+        <h3>Protected rentals</h3>
+        <p>Every booking has a clear status history, deposits and payment records.</p>
+      </div>
+      <div class="benefit">
+        <span class="benefit-icon"><i class="bi bi-calendar-check"></i></span>
+        <h3>Flexible dates</h3>
+        <p>Daily, weekly and monthly rates — availability is checked in real time.</p>
+      </div>
+      <div class="benefit">
+        <span class="benefit-icon"><i class="bi bi-people"></i></span>
+        <h3>Local owners</h3>
+        <p>Rent from people in your city. Pick up nearby, skip the shipping.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= OWNER CTA ================= -->
+<section class="section section-alt">
+  <div class="container">
+    <div class="owner-cta">
+      <div class="owner-cta-text">
+        <h2>Have gear that sits in the closet?</h2>
+        <p>List it once, set your own prices and availability, and earn from it every time someone rents.</p>
+      </div>
+      <a href="{{ url_for('auth.register') }}" class="btn btn-accent btn-lg">Start earning as an owner</a>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TESTIMONIALS ================= -->
+<section class="section">
+  <div class="container">
+    <div class="section-head center">
+      <div>
+        <h2 class="section-title">Loved by renters and owners</h2>
+        <p class="section-sub">What people say about renting on Rently.</p>
+      </div>
+    </div>
+
+    <div class="quotes">
+      <figure class="quote">
+        <blockquote>“I rented a camera kit for a weekend trip instead of spending $2,000. Booking took two minutes.”</blockquote>
+        <figcaption>
+          <span class="avatar-sm">M</span>
+          <span><strong>Maya R.</strong><small>Renter · Austin</small></span>
+        </figcaption>
+      </figure>
+      <figure class="quote">
+        <blockquote>“My drill set and camping gear now pay for themselves. Approving requests from my phone is effortless.”</blockquote>
+        <figcaption>
+          <span class="avatar-sm">D</span>
+          <span><strong>David K.</strong><small>Owner · Denver</small></span>
+        </figcaption>
+      </figure>
+      <figure class="quote">
+        <blockquote>“The price breakdown is honest — rental, deposit, nothing hidden. That's why I keep coming back.”</blockquote>
+        <figcaption>
+          <span class="avatar-sm">S</span>
+          <span><strong>Sofia L.</strong><small>Renter · Chicago</small></span>
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+{% endblock %}
