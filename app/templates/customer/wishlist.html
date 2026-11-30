@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "macros/product_card.html" import product_card %}
+{% block title %}My Wishlist — Rently{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="list-head">
+    <div>
+      <h1 class="listing-title">My Wishlist</h1>
+      <p class="listing-sub">Saved products — your personal marketplace</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('products.product_list') }}">
+      <i class="bi bi-search me-1"></i>Browse products
+    </a>
+  </div>
+
+  {% if products %}
+    <div class="p-grid p-grid-listing">
+      {% for product in products %}
+        {{ product_card(product, busy=(product.id in busy_ids), wished=(product.id in wished_ids)) }}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <i class="bi bi-box-seam"></i>
+      <h3>No saved products yet</h3>
+      <p>Tap the heart on any listing to save it here.</p>
+      <a class="btn btn-accent" href="{{ url_for('products.product_list') }}">Browse products</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
