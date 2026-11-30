@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block title %}{{ product.title }} — Rently{% endblock %}
+
+{% block content %}
+<nav class="crumbs container" aria-label="Breadcrumb">
+  <a href="{{ url_for('main.index') }}">Home</a>
+  <i class="bi bi-chevron-right"></i>
+  <a href="{{ url_for('products.product_list', category=product.category.slug) }}">{{ product.category.name }}</a>
+  <i class="bi bi-chevron-right"></i>
+  <span>{{ product.title }}</span>
+</nav>
+
+<div class="container detail-layout">
+
+  {# ================= MAIN COLUMN ================= #}
+  <div class="detail-main">
+
+    {# ---- Gallery ---- #}
+    <div class="gallery">
+      <div class="gallery-main">
+        {% if product.primary_image %}
+          <img id="galleryMain"
+               src="{{ url_for('main.product_media', filename=product.primary_image.filename) }}"
+               alt="{{ product.title }}">
+        {% else %}
+          <div class="gallery-noimg"><i class="bi bi-image"></i></div>
+        {% endif %}
+        <span class="p-badge {{ 'p-badge-busy' if not available_today else 'p-badge-ok' }}">
+          {{ 'Booked today' if not available_today else 'Available today' }}
+        </span>
+      </div>
+
+      {% if product.images | length > 1 %}
+        <div class="gallery-thumbs">
+          {% for img in product.images %}
+            <button class="thumb {{ 'active' if img.id == product.primary_image.id }}"
+                    data-src="{{ url_for('main.product_media', filename=img.filename) }}"
+                    type="button" aria-label="View image {{ loop.index }}">
+              <img src="{{ url_for('main.product_media', filename=img.filename) }}" alt="">
+            </button>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+
+    {# ---- Title block ---- #}
+    <div class="detail-title-row">
+      <div>
+        <span class="p-card-cat">{{ product.category.name }}</span>
+        <h1 class="detail-title">{{ product.title }}</h1>
+        <div class="detail-meta">
+          <span><i class="bi bi-geo-alt"></i> {{ product.location }}</span>
+          {% if avg_rating %}
+            <span class="p-rating"><i class="bi bi-star-fill"></i> {{ avg_rating }} · {{ review_count }} review{{ 's' if review_count != 1 }}</span>
+          {% else %}
+            <span class="p-rating p-rating-new">No reviews yet</span>
+          {% endif %}
+          <span><i class="bi bi-eye"></i> {{ product.views_count }} views</span>
+        </div>
+      </div>
+
+      {# ---- Wishlist heart (Phase 7) ---- #}
+      <form class="wish-form" method="POST"
+            action="{{ url_for('products.toggle_wishlist', slug=product.slug) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="wish-btn {{ 'wished' if wished }}"
+                aria-label="{{ 'Remove from' if wished else 'Save to' }} wishlist">
+          <i class="bi bi-heart{{ '-fill' if wished else '' }}"></i>
+          <span>{{ 'Saved' if wished else 'Save' }}</span>
+        </button>
+      </form>
+    </div>
+
+    {# ---- Description ---- #}
+    <section class="detail-block">
+      <h2 class="detail-h2">Description</h2>
+      <p class="detail-desc">{{ product.description }}</p>
+
+      <div class="spec-grid">
+        <div class="spec"><span>Min rental</span><strong>{{ product.min_rental_days }} day{{ 's' if product.min_rental_days != 1 }}</strong></div>
+        <div class="spec"><span>Max rental</span><strong>{{ product.max_rental_days }} days</strong></div>
+        <div class="spec"><span>Deposit</span><strong>${{ '%.0f'|format(product.security_deposit) }} (refundable)</strong></div>
+        <div class="spec"><span>Pickup city</span><strong>{{ product.location }}</strong></div>
+      </div>
+    </section>
+
+    {# ---- Owner ---- #}
+    <section class="detail-block">
+      <h2 class="detail-h2">Owner</h2>
+      <div class="owner-row">
+        <span class="avatar-lg">{{ owner.full_name[:1] | upper }}</span>
+        <div>
+          <strong>{{ owner.full_name }}</strong>
+          <div class="owner-sub">
+            Member since {{ owner.created_at.strftime('%B %Y') }}
+            · {{ owner_product_count }} active listing{{ 's' if owner_product_count != 1 }}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {# ---- Reviews ---- #}
+    <section class="detail-block" id="reviews">
+      <h2 class="detail-h2">
+        Reviews
+        {% if avg_rating %}<span class="review-summary"><i class="bi bi-star-fill"></i> {{ avg_rating }} · {{ review_count }}</span>{% endif %}
+      </h2>
+
+      {# Write-a-review form: only the renter of a COMPLETED rental sees it #}
+      {% if pending_booking %}
+        <form class="review-form" method="POST"
+              action="{{ url_for('products.create_review', slug=product.slug) }}">
+          {{ review_form.hidden_tag() }}
+          <div class="review-form-head">
+            <div>
+              <strong>You rented this</strong>
+              <small>Booking {{ pending_booking.reference }} — how was it?</small>
+            </div>
+            <div class="star-picker">
+              {% for value in [5, 4, 3, 2, 1] %}
+                <input type="radio" name="rating" id="star{{ value }}" value="{{ value }}"
+                       {{ 'checked' if value == 5 }}>
+                <label for="star{{ value }}" title="{{ value }} star{{ 's' if value > 1 }}">
+                  <i class="bi bi-star-fill"></i>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+          {{ review_form.comment(class="form-control mb-2", maxlength="2000",
+                                 placeholder="Share your experience (optional)") }}
+          <button type="submit" class="btn btn-accent btn-sm">Post review</button>
+        </form>
+      {% endif %}
+
+      {% if reviews %}
+        <ul class="review-list">
+          {% for r in reviews %}
+            <li class="review">
+              <div class="review-head">
+                <span class="avatar-sm">{{ r.reviewer.full_name[:1] | upper }}</span>
+                <strong>{{ r.reviewer.full_name }}</strong>
+                {% if r.booking_id %}
+                  <span class="verified-tag"><i class="bi bi-patch-check-fill"></i> Verified rental</span>
+                {% endif %}
+                <span class="review-stars">
+                  {% for _ in range(r.rating) %}<i class="bi bi-star-fill"></i>{% endfor %}
+                </span>
+                <time>{{ r.created_at.strftime('%b %d, %Y') }}</time>
+                {% if current_user.is_authenticated and (r.reviewer_id == current_user.id or current_user.is_admin) %}
+                  <form class="review-del" method="POST"
+                        action="{{ url_for('products.delete_review', review_id=r.id) }}"
+                        onsubmit="return confirm('Remove this review?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" aria-label="Remove review" title="Remove review">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
+              {% if r.comment %}<p>{{ r.comment }}</p>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-chat-left-text"></i>
+          <h3>No reviews yet</h3>
+          <p>Reviews appear after a completed rental.</p>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+
+  {# ================= SIDEBAR: PRICE + CALCULATOR ================= #}
+  <aside class="detail-side">
+    <div class="price-card"
+         data-daily="{{ product.daily_price }}"
+         data-weekly="{{ product.weekly_price or 0 }}"
+         data-monthly="{{ product.monthly_price or 0 }}"
+         data-deposit="{{ product.security_deposit }}"
+         data-min="{{ product.min_rental_days }}"
+         data-max="{{ product.max_rental_days }}">
+
+      <div class="price-head">
+        <div class="p-price"><strong>${{ '%.0f'|format(product.daily_price) }}</strong><span>/day</span></div>
+        <span class="p-badge {{ 'p-badge-busy' if not available_today else 'p-badge-ok' }}">
+          {{ 'Booked today' if not available_today else 'Available today' }}
+        </span>
+      </div>
+
+      <ul class="rate-list">
+        <li><span>Daily</span><strong>${{ '%.0f'|format(product.daily_price) }}</strong></li>
+        {% if product.weekly_price %}
+          <li><span>Weekly</span><strong>${{ '%.0f'|format(product.weekly_price) }}</strong></li>
+        {% endif %}
+        {% if product.monthly_price %}
+          <li><span>Monthly</span><strong>${{ '%.0f'|format(product.monthly_price) }}</strong></li>
+        {% endif %}
+        <li class="rate-deposit"><span>Security deposit <small>(refunded on return)</small></span>
+          <strong>${{ '%.0f'|format(product.security_deposit) }}</strong></li>
+      </ul>
+
+      <div class="calc">
+        <label class="form-label" for="rentStart">Rental dates</label>
+        <div class="calc-dates">
+          <input type="date" id="rentStart" class="form-control" aria-label="Start date">
+          <input type="date" id="rentEnd" class="form-control" aria-label="End date">
+        </div>
+
+        <div class="calc-error" id="calcError" hidden></div>
+
+        <div class="calc-breakdown" id="calcBreakdown" hidden>
+          <div class="calc-rows" id="calcRows"></div>
+          <div class="calc-total">
+            <span>Rental total</span><strong id="calcRental">$0</strong>
+          </div>
+          <div class="calc-total calc-total-deposit">
+            <span>+ refundable deposit</span><strong id="calcDeposit">$0</strong>
+          </div>
+          <div class="calc-grand">
+            <span>Due at booking</span><strong id="calcGrand">$0</strong>
+          </div>
+        </div>
+
+        <p class="calc-hint" id="calcHint">
+          Select your dates to see the exact price — daily, weekly and
+          monthly rates are applied automatically.
+        </p>
+
+        {# Booking CTA: JS only forwards valid dates; the server
+           re-computes everything on the quote page. #}
+        <form id="bookForm" method="GET" action="{{ url_for('bookings.quote') }}">
+          <input type="hidden" name="product_slug" value="{{ product.slug }}">
+          <input type="hidden" name="start_date" id="bookStart" value="">
+          <input type="hidden" name="end_date" id="bookEnd" value="">
+          <button type="submit" class="btn btn-accent w-100 mt-3" id="bookBtn" disabled>
+            {% if not current_user.is_authenticated %}
+              Log in to book
+            {% elif current_user.id == owner.id %}
+              This is your listing
+            {% else %}
+              Request to book
+            {% endif %}
+          </button>
+        </form>
+        {% if not current_user.is_authenticated %}
+          <p class="calc-hint">Pick your dates first — you'll be asked to log in next.</p>
+        {% elif current_user.id == owner.id %}
+          <p class="calc-hint">You can't rent your own product.</p>
+        {% else %}
+          <p class="calc-hint">No payment yet — the owner has 24h to approve your request.</p>
+        {% endif %}
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/product-detail.js') }}"></script>
+{% endblock %}
