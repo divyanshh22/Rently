@@ -1,0 +1,60 @@
+{# Reusable product card — used by homepage, listing, search and wishlist.
+   busy=true shows a "Booked" badge instead of "Available today".
+   wished=true paints the heart filled (Phase 7).
+   The whole card links to its detail page via a stretched link on the
+   title; the heart button sits above it (z-index) so it stays clickable. #}
+{% macro product_card(product, busy=false, wished=false) %}
+<article class="p-card">
+  <div class="p-card-media">
+    {% if product.primary_image %}
+      <img src="{{ url_for('main.product_media', filename=product.primary_image.filename) }}"
+           alt="{{ product.title }}" loading="lazy">
+    {% else %}
+      <div class="p-card-noimg"><i class="bi bi-image"></i></div>
+    {% endif %}
+    {% if busy %}
+      <span class="p-badge p-badge-busy">Booked today</span>
+    {% else %}
+      <span class="p-badge p-badge-ok">Available today</span>
+    {% endif %}
+
+{# Heart: POST-only toggle (no JS required), visible when logged in #}
+    {% set _me = current_user if current_user is defined else None %}
+    {% if _me and _me.is_authenticated %}
+      <form class="card-wish {{ 'wished' if wished }}"
+            method="POST"
+            action="{{ url_for('products.toggle_wishlist', slug=product.slug) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit"
+                aria-label="{{ 'Remove from' if wished else 'Save to' }} wishlist"
+                title="{{ 'Remove from wishlist' if wished else 'Save to wishlist' }}">
+          <i class="bi bi-heart{{ '-fill' if wished else '' }}"></i>
+        </button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="p-card-body">
+    <span class="p-card-cat">{{ product.category.name }}</span>
+    <h3 class="p-card-title">
+      <a href="{{ url_for('products.product_detail', slug=product.slug) }}">{{ product.title }}</a>
+    </h3>
+
+    <div class="p-card-meta">
+      <span><i class="bi bi-geo-alt"></i> {{ product.location }}</span>
+      {% if product.average_rating %}
+        <span class="p-rating"><i class="bi bi-star-fill"></i> {{ product.average_rating }}</span>
+      {% else %}
+        <span class="p-rating p-rating-new">New</span>
+      {% endif %}
+    </div>
+
+    <div class="p-card-foot">
+      <div class="p-price">
+        <strong>${{ '%.0f'|format(product.daily_price) }}</strong><span>/day</span>
+      </div>
+      <span class="p-deposit">${{ '%.0f'|format(product.security_deposit) }} deposit</span>
+    </div>
+  </div>
+</article>
+{% endmacro %}
