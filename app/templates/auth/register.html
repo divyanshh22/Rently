@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Create account — Rently{% endblock %}
+
+{% block content %}
+<div class="auth-shell">
+  <div class="auth-card auth-card-wide">
+    <div class="auth-brand">
+      <i class="bi bi-box-seam"></i>
+      <span>Rently</span>
+    </div>
+    <h1 class="auth-title">Create your account</h1>
+    <p class="auth-subtitle">Join the marketplace in under a minute</p>
+
+    <form method="POST" novalidate>
+      {{ form.hidden_tag() }}
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          {{ form.full_name.label(class_="form-label") }}
+          {{ form.full_name(class_="form-control" + (" is-invalid" if form.full_name.errors else ""),
+                            placeholder="Jane Doe") }}
+          {% for e in form.full_name.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-6">
+          {{ form.username.label(class_="form-label") }}
+          {{ form.username(class_="form-control" + (" is-invalid" if form.username.errors else ""),
+                           placeholder="jane_doe") }}
+          {% for e in form.username.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-6">
+          {{ form.email.label(class_="form-label") }}
+          {{ form.email(class_="form-control" + (" is-invalid" if form.email.errors else ""),
+                        placeholder="jane@example.com") }}
+          {% for e in form.email.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-6">
+          {{ form.phone.label(class_="form-label") }}
+          {{ form.phone(class_="form-control", placeholder="+1 555 000 1234") }}
+        </div>
+
+        <div class="col-12">
+          {{ form.location.label(class_="form-label") }}
+          {{ form.location(class_="form-control", placeholder="City") }}
+        </div>
+
+        <div class="col-md-6">
+          {{ form.password.label(class_="form-label") }}
+          {{ form.password(class_="form-control" + (" is-invalid" if form.password.errors else ""),
+                           placeholder="Minimum 8 characters") }}
+          {% for e in form.password.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-6">
+          {{ form.confirm_password.label(class_="form-label") }}
+          {{ form.confirm_password(class_="form-control" + (" is-invalid" if form.confirm_password.errors else ""),
+                                   placeholder="Repeat password") }}
+          {% for e in form.confirm_password.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-12">
+          <span class="form-label d-block">I want to</span>
+          <div class="role-options">
+            {% for value, label in form.role.choices %}
+              <label class="role-option {{ 'active' if form.role.data == value }}">
+                <input type="radio" name="{{ form.role.name }}" value="{{ value }}"
+                       class="role-radio" {{ 'checked' if form.role.data == value }}>
+                <span class="role-text">
+                  <strong>{{ label }}</strong>
+                  <small>{{ "Rent products from other users" if value == "CUSTOMER" else "Earn by renting out your gear" }}</small>
+                </span>
+              </label>
+            {% endfor %}
+          </div>
+          {% for e in form.role.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+
+      {{ form.submit(class_="btn btn-accent w-100 mt-4") }}
+    </form>
+
+    <p class="auth-alt">
+      Already have an account?
+      <a href="{{ url_for('auth.login') }}">Log in</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Highlight the selected account type (visual only — server re-validates)
+  document.querySelectorAll('.role-radio').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+      document.querySelectorAll('.role-option').forEach(function (l) { l.classList.remove('active'); });
+      radio.closest('.role-option').classList.add('active');
+    });
+  });
+</script>
+{% endblock %}
