@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "macros/product_card.html" import product_card %}
+{% block title %}Browse products — Rently{% endblock %}
+
+{% block content %}
+<section class="listing-head">
+  <div class="container">
+    <h1 class="listing-title">Browse products</h1>
+    <p class="listing-sub">
+      {% if pagination.total %}
+        {{ pagination.total }} product{{ 's' if pagination.total != 1 }} available
+        {% if filters.q %}for “{{ filters.q }}”{% endif %}
+      {% else %}No matches yet{% endif %}
+    </p>
+
+    {# ---- Search + filters: plain GET, works without JavaScript ---- #}
+    <form class="filter-bar" method="GET" action="{{ url_for('products.product_list') }}">
+      <div class="fb-search">
+        <i class="bi bi-search"></i>
+        <input type="search" name="q" value="{{ filters.q }}" placeholder="Search products…">
+      </div>
+
+      <select name="category" class="fb-control" aria-label="Category">
+        <option value="">All categories</option>
+        {% for c in categories %}
+          <option value="{{ c.slug }}" {{ 'selected' if filters.category == c.slug }}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+
+      <select name="location" class="fb-control" aria-label="Location">
+        <option value="">Any city</option>
+        {% for loc in locations %}
+          <option value="{{ loc }}" {{ 'selected' if filters.location == loc }}>{{ loc }}</option>
+        {% endfor %}
+      </select>
+
+      <div class="fb-price">
+        <input type="number" name="min_price" min="0" step="1" value="{{ filters.min_price }}"
+               placeholder="Min $" aria-label="Minimum price per day">
+        <span class="fb-dash">–</span>
+        <input type="number" name="max_price" min="0" step="1" value="{{ filters.max_price }}"
+               placeholder="Max $" aria-label="Maximum price per day">
+      </div>
+
+      <label class="fb-check" title="Only show products free today">
+        <input type="checkbox" name="available" value="1" {{ 'checked' if filters.available }}>
+        <span>Available today</span>
+      </label>
+
+      <select name="sort" class="fb-control" aria-label="Sort by">
+        <option value="newest" {{ 'selected' if filters.sort == 'newest' }}>Newest first</option>
+        <option value="price_asc" {{ 'selected' if filters.sort == 'price_asc' }}>Price: low to high</option>
+        <option value="price_desc" {{ 'selected' if filters.sort == 'price_desc' }}>Price: high to low</option>
+        <option value="popular" {{ 'selected' if filters.sort == 'popular' }}>Most viewed</option>
+      </select>
+
+      <button type="submit" class="btn btn-accent fb-apply">Apply</button>
+      {% if filters.q or filters.category or filters.location or filters.min_price or filters.max_price or filters.available %}
+        <a class="btn btn-link fb-clear" href="{{ url_for('products.product_list') }}">Clear</a>
+      {% endif %}
+    </form>
+  </div>
+</section>
+
+<section class="section section-flush">
+  <div class="container">
+    {% if products %}
+      <div class="p-grid p-grid-listing">
+        {% for p in products %}
+        {{ product_card(p, busy=(p.id in busy_ids), wished=(p.id in wished_ids)) }}
+        {% endfor %}
+      </div>
+
+      {# ---------------- Pagination ---------------- #}
+      {% if pagination.pages > 1 %}
+        <nav class="pager" aria-label="Pagination">
+          {% if pagination.has_prev %}
+            <a class="page-btn" href="{{ url_for('products.product_list', page=pagination.prev_num, **filters_query) }}">
+              <i class="bi bi-chevron-left"></i>
+            </a>
+          {% endif %}
+
+          {% for page_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+            {% if page_num %}
+              <a class="page-btn {{ 'active' if page_num == pagination.page }}"
+                 href="{{ url_for('products.product_list', page=page_num, **filters_query) }}">{{ page_num }}</a>
+            {% else %}
+              <span class="page-gap">…</span>
+            {% endif %}
+          {% endfor %}
+
+          {% if pagination.has_next %}
+            <a class="page-btn" href="{{ url_for('products.product_list', page=pagination.next_num, **filters_query) }}">
+              <i class="bi bi-chevron-right"></i>
+            </a>
+          {% endif %}
+        </nav>
+      {% endif %}
+
+    {% else %}
+      {# ---------------- Empty state ---------------- #}
+      <div class="empty-state">
+        <i class="bi bi-search"></i>
+        <h3>No products match your filters</h3>
+        <p>Try a different keyword, a wider price range, or clear the filters.</p>
+        <a class="btn btn-accent" href="{{ url_for('products.product_list') }}">Clear all filters</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
