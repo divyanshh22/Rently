@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Seller dashboard — Rently{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+
+  <div class="list-head">
+    <div>
+      <h1 class="listing-title">Seller dashboard</h1>
+      <p class="listing-sub">Earnings, requests and listing performance</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary" href="{{ url_for('seller.booking_requests') }}">
+        Booking requests
+        {% if stats.pending %}<span class="count-pill">{{ stats.pending }}</span>{% endif %}
+      </a>
+      <a class="btn btn-accent" href="{{ url_for('seller.add_product') }}">
+        <i class="bi bi-plus-lg me-1"></i>New listing
+      </a>
+    </div>
+  </div>
+
+  {# ---------- Stat cards ---------- #}
+  <div class="stat-grid">
+    <div class="stat-card">
+      <span class="stat-label">Net earnings</span>
+      <strong class="stat-value">${{ '%.0f'|format(stats.net) }}</strong>
+      <span class="stat-sub">
+        {% if stats.refunded_out %}${{ '%.0f'|format(stats.refunded_out) }} refunded{% else %}payments received{% endif %}
+      </span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Pending requests</span>
+      <strong class="stat-value">{{ stats.pending }}</strong>
+      <span class="stat-sub">waiting for your decision</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Active rentals</span>
+      <strong class="stat-value">{{ stats.active }}</strong>
+      <span class="stat-sub">products currently out</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Booked days</span>
+      <strong class="stat-value">{{ stats.booked_days }}</strong>
+      <span class="stat-sub">across {{ stats.product_count }} listing{{ 's' if stats.product_count != 1 }}</span>
+    </div>
+  </div>
+
+  {% if stats.pending_refunds %}
+    <div class="alert alert-warning d-flex align-items-center justify-content-between" role="alert">
+      <span><i class="bi bi-arrow-counterclockwise me-2"></i>
+        {{ stats.pending_refunds }} refund request{{ 's' if stats.pending_refunds != 1 }} waiting for the platform team.</span>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('seller.booking_requests') }}">Review bookings</a>
+    </div>
+  {% endif %}
+
+  <div class="dash-layout">
+
+    {# ---------- Recent booking requests ---------- #}
+    <section class="card-line">
+      <div class="card-line-header">
+        <h2 class="h6 mb-0">Latest booking requests</h2>
+        <a class="small" href="{{ url_for('seller.booking_requests') }}">View all</a>
+      </div>
+
+      {% if stats.recent %}
+        <div class="mini-list">
+          {% for b in stats.recent %}
+            <div class="mini-row">
+              <div class="mini-main">
+                <strong>{{ b.product.title }}</strong>
+                <small>
+                  {{ b.reference }} · {{ b.renter.full_name }} ·
+                  {{ b.start_date.strftime('%b %d') }} – {{ b.end_date.strftime('%b %d') }}
+                </small>
+              </div>
+              <div class="mini-amount">
+                <strong>${{ '%.0f'|format(b.total_amount) }}</strong>
+              </div>
+              <span class="status status-{{ b.status|lower }}">{{ b.status|title }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-inbox"></i>
+          <h3>No requests yet</h3>
+          <p>Rentals booked on your listings appear here.</p>
+        </div>
+      {% endif %}
+    </section>
+
+    <aside class="dash-side">
+      <section class="card-line">
+        <h2 class="h6 mb-3">Money</h2>
+        <ul class="money-list">
+          <li><span>Gross received</span><strong>${{ '%.2f'|format(stats.earned) }}</strong></li>
+          <li><span>Refunded</span><strong class="text-danger">−${{ '%.2f'|format(stats.refunded_out) }}</strong></li>
+          <li class="money-total"><span>Net earnings</span><strong>${{ '%.2f'|format(stats.net) }}</strong></li>
+        </ul>
+        <p class="calc-hint mt-2">Completed rentals release the deposit back to the renter automatically.</p>
+      </section>
+    </aside>
+  </div>
+
+  {# ---------- Products table ---------- #}
+  <section class="card-line mt-4">
+    <div class="card-line-header">
+      <h2 class="h6 mb-0">My listings</h2>
+      <a class="small" href="{{ url_for('seller.my_products') }}">Manage products</a>
+    </div>
+
+    {% if stats.products %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Status</th>
+              <th class="text-end">Bookings</th>
+              <th class="text-end">Views</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in stats.products %}
+              <tr>
+                <td>
+                  <a class="text-reset" href="{{ url_for('seller.edit_product', product_id=p.id) }}">
+                    <strong>{{ p.title }}</strong>
+                  </a>
+                </td>
+                <td>
+                  {% if p.approval_status == 'APPROVED' %}
+                    <span class="status status-approved">Live</span>
+                  {% elif p.approval_status == 'PENDING' %}
+                    <span class="status status-pending">In review</span>
+                  {% else %}
+                    <span class="status status-rejected">Rejected</span>
+                  {% endif %}
+                  {% if not p.is_active %}<span class="status status-inactive">Hidden</span>{% endif %}
+                </td>
+                <td class="text-end">{{ p.booking_count }}</td>
+                <td class="text-end">{{ p.views_count }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <i class="bi bi-box-seam"></i>
+        <h3>No listings yet</h3>
+        <p>Create your first listing to start earning.</p>
+        <a class="btn btn-accent" href="{{ url_for('seller.add_product') }}">Create a listing</a>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
