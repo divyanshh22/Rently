@@ -1,0 +1,60 @@
+name: CI and Render deploy
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Validate Flask app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile Python
+        run: python -m compileall -q app run.py config.py
+      - name: Smoke-test templates and bundled assets
+        run: |
+          python - <<'PY'
+          from app import create_app
+
+          app = create_app("testing")
+          for name in app.jinja_env.list_templates():
+              app.jinja_env.get_template(name)
+
+          app.config["UPLOAD_FOLDER"] = "/tmp/rental-no-uploads"
+          client = app.test_client()
+          assert client.get("/static/css/app.css").status_code == 200
+          assert client.get(
+              "/media/products/seed/canon-eos-r6.jpg"
+          ).status_code == 200
+          print("Templates and bundled assets passed.")
+          PY
+
+  deploy:
+    name: Deploy to Render
+    needs: ci
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::notice::Set the RENDER_DEPLOY_HOOK_URL Actions secret to enable deployment."
+            exit 0
+          fi
+          curl --fail --silent --show-error "$RENDER_DEPLOY_HOOK_URL"
