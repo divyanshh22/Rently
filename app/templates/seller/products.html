@@ -52,7 +52,7 @@
                   {{ p.approval_status }}
                 </span>
               </td>
-              <td>${{ '%.0f'|format(p.daily_price) }}</td>
+              <td>{{ p.daily_price|inr(0) }}</td>
               <td>{{ p.views_count }}</td>
               <td>
                 <span class="status {{ 'status-active' if p.is_active else 'status-inactive' }}">
