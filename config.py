@@ -28,10 +28,43 @@ def _mysql_uri(db_name_env: str, default_name: str) -> str:
     port = os.environ.get("DB_PORT", "3306")
     name = os.environ.get(db_name_env, default_name)
     # quote_plus keeps special characters in the password safe inside the URI
-    return (
+    uri = (
         f"mysql+pymysql://{quote_plus(user)}:{quote_plus(password)}"
         f"@{host}:{port}/{name}?charset=utf8mb4"
     )
+    # Optional TLS: DB_SSL_CA points at a CA certificate file (PEM).
+    ssl_ca = os.environ.get("DB_SSL_CA")
+    if ssl_ca:
+        uri += f"&ssl_ca={quote_plus(ssl_ca)}&ssl_verify_cert=true"
+    return uri
+
+
+def _production_uri() -> str:
+    """Resolve the production database URI.
+
+    Accepts either a full SQLAlchemy URL in DATABASE_URL or the individual
+    DB_* variables. Fails fast with an actionable message instead of the
+    cryptic "No driver installed" / dialect errors you'd otherwise get.
+    """
+    url = (os.environ.get("DATABASE_URL") or "").strip()
+    if not url:
+        return _mysql_uri("DB_NAME", "rental_marketplace")
+
+    if url.startswith(("postgres://", "postgresql://")):
+        raise RuntimeError(
+            "DATABASE_URL is a PostgreSQL URL, but this project runs on MySQL "
+            "(PyMySQL). Unset DATABASE_URL and set DB_HOST / DB_USER / "
+            "DB_PASSWORD / DB_NAME instead — see DEPLOYMENT.md."
+        )
+    # Hosts that hand out bare mysql:// URLs (no driver segment)
+    if url.startswith("mysql://"):
+        url = "mysql+pymysql://" + url[len("mysql://"):]
+    if not url.startswith("mysql+pymysql://"):
+        raise RuntimeError(
+            "DATABASE_URL must be a MySQL URL starting with "
+            "mysql+pymysql:// — see DEPLOYMENT.md."
+        )
+    return url
 
 
 class Config:
@@ -44,7 +77,9 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 3600}
 
     # --- Uploads ---
-    UPLOAD_FOLDER = str(BASE_DIR / "uploads")
+    # Overridable so production can point at a persistent Render Disk
+    # (e.g. UPLOAD_FOLDER=/var/data) instead of the ephemeral filesystem.
+    UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER") or str(BASE_DIR / "uploads")
     MAX_CONTENT_LENGTH = 8 * 1024 * 1024  # 8 MB hard limit per request
     ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
@@ -83,13 +118,13 @@ class TestingConfig(Config):
 class ProductionConfig(Config):
     DEBUG = False
     SESSION_COOKIE_SECURE = True      # cookies only sent over HTTPS
-    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or _mysql_uri(
-        "DB_NAME", "rental_marketplace"
-    )
 
     @classmethod
     def init_app(cls, app):
         Config.init_app(app)
+        # Resolved here (not at import time) so a bad DATABASE_URL only
+        # breaks production boots, never development or tests.
+        app.config["SQLALCHEMY_DATABASE_URI"] = _production_uri()
         # Fail fast: production must never run with a default secret
         if not os.environ.get("SECRET_KEY"):
             raise RuntimeError("SECRET_KEY environment variable is required in production.")

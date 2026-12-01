@@ -1,3 +1,8 @@
+# Render Blueprint — Product Rental Marketplace
+#
+# Render has no managed MySQL, so the database is an EXTERNAL MySQL 8
+# instance (see DEPLOYMENT.md for provider setup). The DB_* values below
+# are entered in the Render dashboard (sync: false), never in this file.
 services:
   - type: web
     name: rental-marketplace
@@ -5,9 +10,15 @@ services:
     plan: free
     region: singapore
     branch: main
-    autoDeployTrigger: off
+    # Deploys are triggered manually (dashboard button or the GitHub
+    # Actions deploy hook — see DEPLOYMENT.md).
+    autoDeployTrigger: manual
     buildCommand: pip install -r requirements.txt
-    startCommand: "flask --app run db upgrade && gunicorn --bind 0.0.0.0:$PORT run:app"
+    # 1. apply migrations  2. seed demo data (idempotent)  3. serve
+    startCommand: >-
+      flask --app run db upgrade &&
+      flask --app run seed &&
+      gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 120 run:app
     healthCheckPath: /
     envVars:
       - key: PYTHON_VERSION
@@ -16,5 +27,24 @@ services:
         value: production
       - key: SECRET_KEY
         generateValue: true
-      - key: DATABASE_URL
+      # --- External MySQL connection (set values in the dashboard) ---
+      - key: DB_HOST
         sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      # Optional: path to a CA cert file if your MySQL provider requires
+      # TLS verification (e.g. Aiven). The file must exist in the repo.
+      # - key: DB_SSL_CA
+      #   sync: false
+      #
+      # --- Persistent uploads (paid plans only) ---
+      # Uncomment to keep user uploads across deploys, after attaching a
+      # Render Disk mounted at /var/data:
+      # - key: UPLOAD_FOLDER
+      #   value: /var/data
