@@ -100,16 +100,16 @@
         <h2 class="h6 mb-3">Payment summary</h2>
         <ul class="rate-list">
           <li><span>Rental ({{ booking.rental_days }} days)</span>
-            <strong>${{ '%.2f'|format(booking.rental_price) }}</strong></li>
+            <strong>{{ booking.rental_price|inr }}</strong></li>
           {% if booking.additional_charges %}
             <li><span>Additional charges</span>
-              <strong>${{ '%.2f'|format(booking.additional_charges) }}</strong></li>
+              <strong>{{ booking.additional_charges|inr }}</strong></li>
           {% endif %}
           <li class="rate-deposit"><span>Security deposit <small>(refunded on return)</small></span>
-            <strong>${{ '%.2f'|format(booking.security_deposit) }}</strong></li>
+            <strong>{{ booking.security_deposit|inr }}</strong></li>
         </ul>
         <div class="calc-grand">
-          <span>Total</span><strong>${{ '%.2f'|format(booking.total_amount) }}</strong>
+          <span>Total</span><strong>{{ booking.total_amount|inr }}</strong>
         </div>
 
         {% if paid %}
@@ -124,7 +124,7 @@
           </div>
         {% elif can_pay %}
           <a class="btn btn-accent w-100 mt-3" href="{{ url_for('payments.checkout', reference=booking.reference) }}">
-            <i class="bi bi-credit-card me-1"></i>Pay ${{ '%.2f'|format(booking.total_amount) }}
+            <i class="bi bi-credit-card me-1"></i>Pay {{ booking.total_amount|inr }}
           </a>
           <p class="calc-hint mt-2">Payment unlocks the owner's hand-over step.</p>
         {% elif booking.status == 'APPROVED' %}
