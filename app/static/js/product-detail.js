@@ -37,7 +37,9 @@
   var rowsEl = document.getElementById("calcRows");
 
   var money = function (n) {
-    return "$" + n.toLocaleString("en-US", {
+    return n.toLocaleString("en-IN", {
+      style: "currency",
+      currency: "INR",
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     });
