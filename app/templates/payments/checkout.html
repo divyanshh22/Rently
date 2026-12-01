@@ -67,7 +67,7 @@
                 <tr>
                   <td>{{ p.payment_type|title }}</td>
                   <td><code>{{ p.reference_display }}</code></td>
-                  <td class="text-end">${{ '%.2f'|format(p.amount) }}</td>
+                  <td class="text-end">{{ p.amount|inr }}</td>
                   <td>
                     <span class="status status-{{ p.status|lower }}">{{ p.status|title }}</span>
                   </td>
@@ -98,7 +98,7 @@
               <tbody>
                 {% for r in refunds %}
                   <tr>
-                    <td>${{ '%.2f'|format(r.amount) }}</td>
+                    <td>{{ r.amount|inr }}</td>
                     <td><span class="status status-{{ 'approved' if r.status == 'PROCESSED' else ('rejected' if r.status == 'REJECTED' else 'pending') }}">
                       {{ r.status|title }}</span></td>
                     <td>{{ r.reason or '—' }}</td>
@@ -119,15 +119,15 @@
 
         <ul class="rate-list">
           <li><span>Rental ({{ booking.rental_days }} days)</span>
-            <strong>${{ '%.2f'|format(booking.rental_price + booking.additional_charges) }}</strong></li>
+            <strong>{{ (booking.rental_price + booking.additional_charges)|inr }}</strong></li>
           {% if booking.security_deposit > 0 %}
             <li class="rate-deposit"><span>Security deposit <small>(refunded on return)</small></span>
-              <strong>${{ '%.2f'|format(booking.security_deposit) }}</strong></li>
+              <strong>{{ booking.security_deposit|inr }}</strong></li>
           {% endif %}
         </ul>
 
         <div class="calc-grand">
-          <span>Total</span><strong>${{ '%.2f'|format(booking.total_amount) }}</strong>
+          <span>Total</span><strong>{{ booking.total_amount|inr }}</strong>
         </div>
 
         {% if paid %}
