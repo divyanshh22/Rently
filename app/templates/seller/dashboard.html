@@ -24,9 +24,9 @@
   <div class="stat-grid">
     <div class="stat-card">
       <span class="stat-label">Net earnings</span>
-      <strong class="stat-value">${{ '%.0f'|format(stats.net) }}</strong>
+      <strong class="stat-value">{{ stats.net|inr(0) }}</strong>
       <span class="stat-sub">
-        {% if stats.refunded_out %}${{ '%.0f'|format(stats.refunded_out) }} refunded{% else %}payments received{% endif %}
+        {% if stats.refunded_out %}{{ stats.refunded_out|inr(0) }} refunded{% else %}payments received{% endif %}
       </span>
     </div>
     <div class="stat-card">
@@ -75,7 +75,7 @@
                 </small>
               </div>
               <div class="mini-amount">
-                <strong>${{ '%.0f'|format(b.total_amount) }}</strong>
+                <strong>{{ b.total_amount|inr(0) }}</strong>
               </div>
               <span class="status status-{{ b.status|lower }}">{{ b.status|title }}</span>
             </div>
@@ -94,9 +94,9 @@
       <section class="card-line">
         <h2 class="h6 mb-3">Money</h2>
         <ul class="money-list">
-          <li><span>Gross received</span><strong>${{ '%.2f'|format(stats.earned) }}</strong></li>
-          <li><span>Refunded</span><strong class="text-danger">−${{ '%.2f'|format(stats.refunded_out) }}</strong></li>
-          <li class="money-total"><span>Net earnings</span><strong>${{ '%.2f'|format(stats.net) }}</strong></li>
+          <li><span>Gross received</span><strong>{{ stats.earned|inr }}</strong></li>
+          <li><span>Refunded</span><strong class="text-danger">−{{ stats.refunded_out|inr }}</strong></li>
+          <li class="money-total"><span>Net earnings</span><strong>{{ stats.net|inr }}</strong></li>
         </ul>
         <p class="calc-hint mt-2">Completed rentals release the deposit back to the renter automatically.</p>
       </section>
