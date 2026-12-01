@@ -48,7 +48,7 @@
           </div>
 
           <div class="booking-price">
-            <strong>${{ '%.0f'|format(b.total_amount) }}</strong>
+            <strong>{{ b.total_amount|inr(0) }}</strong>
             <small>total</small>
           </div>
 
