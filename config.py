@@ -42,27 +42,32 @@ def _mysql_uri(db_name_env: str, default_name: str) -> str:
 def _production_uri() -> str:
     """Resolve the production database URI.
 
-    Accepts either a full SQLAlchemy URL in DATABASE_URL or the individual
-    DB_* variables. Fails fast with an actionable message instead of the
-    cryptic "No driver installed" / dialect errors you'd otherwise get.
+    - Render injects DATABASE_URL pointing at its managed PostgreSQL
+      instance (Blueprint `fromDatabase` wiring in render.yaml).
+    - Local production runs may instead use DATABASE_URL with a MySQL
+      URL, or fall back to the individual DB_* variables (MySQL).
+
+    Normalises legacy schemes so SQLAlchemy 2.x never sees the bare
+    `postgres://` (driver removed) or driverless `mysql://` prefixes.
     """
     url = (os.environ.get("DATABASE_URL") or "").strip()
     if not url:
         return _mysql_uri("DB_NAME", "rental_marketplace")
 
-    if url.startswith(("postgres://", "postgresql://")):
-        raise RuntimeError(
-            "DATABASE_URL is a PostgreSQL URL, but this project runs on MySQL "
-            "(PyMySQL). Unset DATABASE_URL and set DB_HOST / DB_USER / "
-            "DB_PASSWORD / DB_NAME instead — see DEPLOYMENT.md."
-        )
+    # Render hands out the legacy postgres:// scheme; SQLAlchemy needs a
+    # driver-qualified URL. We ship psycopg (v3), not psycopg2.
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url[len("postgres://"):]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
     # Hosts that hand out bare mysql:// URLs (no driver segment)
-    if url.startswith("mysql://"):
+    elif url.startswith("mysql://"):
         url = "mysql+pymysql://" + url[len("mysql://"):]
-    if not url.startswith("mysql+pymysql://"):
+
+    if not url.startswith(("postgresql+psycopg://", "mysql+pymysql://")):
         raise RuntimeError(
-            "DATABASE_URL must be a MySQL URL starting with "
-            "mysql+pymysql:// — see DEPLOYMENT.md."
+            "DATABASE_URL must be a PostgreSQL (postgresql://) or MySQL "
+            "(mysql+pymysql://) SQLAlchemy URL — see docs/DEPLOYMENT.md."
         )
     return url
 

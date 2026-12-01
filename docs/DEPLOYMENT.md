@@ -1,150 +1,101 @@
 # Deploying to Render
 
-This project deploys to Render as a **Web Service** driven by the
-[`render.yaml`](../render.yaml) Blueprint. Render has **no managed MySQL**,
-so the app connects to an **external MySQL 8 instance** that you create with a
-provider of your choice. All app-side pieces below are wired and verified:
-
-| Stage | What runs | Verified |
-|---|---|---|
-| Build | `pip install -r requirements.txt` | ✅ CI (GitHub Actions, Ubuntu) |
-| Start 1 | `flask --app run db upgrade` (Alembic migrations) | ✅ local, `APP_CONFIG=production` |
-| Start 2 | `flask --app run seed` (idempotent demo data) | ✅ local, re-run produces no duplicates |
-| Start 3 | `gunicorn --bind 0.0.0.0:$PORT --workers 2 run:app` | installed by CI/Render build (Windows can't run it locally) |
-| Boot | `ProductionConfig` — requires `SECRET_KEY`, resolves DB URI | ✅ local, serves `/` and `/products/` 200 |
-
-> The **provider account steps** (Section 1) and the **Render dashboard steps**
-> (Section 2) happen in your browser — they can't be executed from this
-> repo. Everything they feed into is tested locally.
-
----
-
-## 1. Create an external MySQL 8 database
-
-The app needs: **MySQL 8.0+**, `utf8mb4`, InnoDB (row locks for the
-double-booking protection), and **remote TCP access** from Render's servers
-(public internet).
-
-Pick one:
-
-| Provider | Cost | Effort | Notes |
-|---|---|---|---|
-| **Railway** | $5 trial credit, then $1/mo credit (quiet instance ≈ a few $/mo) | ~5 min | Easiest: New Project → **MySQL** template → copy the connection values. Best for getting live fast. |
-| **Oracle Cloud Always Free (MySQL HeatWave)** | **$0 forever**, 50 GB | ~30 min | Genuinely free long-term. More setup: create a VM shape instance in your home region, then allow inbound TCP 3306. |
-| **Aiven (Developer)** | $5/mo | ~5 min | Managed, simple, TLS required (see below). *(Aiven's free MySQL tier was retired for new services in Nov 2026.)* |
-| Any other MySQL 8 host | varies | varies | Works as long as it's reachable from Render. |
-
-Whatever you choose, collect these **five values**:
+The app deploys to Render as a **Blueprint** ([`render.yaml`](../render.yaml)):
+one web service + one **Render-managed PostgreSQL** database, wired together
+automatically — no connection strings are ever pasted into the dashboard or
+committed to Git.
 
 ```
-DB_HOST      e.g. mysql.example.com   (NOT localhost)
-DB_PORT      e.g. 3306
-DB_USER      e.g. avnadmin / root
-DB_PASSWORD  the password you set
-DB_NAME      e.g. rental_marketplace  (create an empty database with utf8mb4)
+render.yaml
+├── services: rental-marketplace   (Python, free plan, Singapore)
+│     DATABASE_URL ← fromDatabase (resolved at sync time)
+│     start: flask db upgrade → flask seed → gunicorn
+└── databases: rental-marketplace-db  (Render Postgres, free plan, PG 18)
 ```
 
-Checklist for the provider side:
+**Local development is unchanged:** it keeps using MySQL (`.env` / `DB_*`
+variables) with `APP_CONFIG=development`. A local *production* run without
+`DATABASE_URL` also falls back to MySQL; on Render, `DATABASE_URL` points at
+PostgreSQL.
 
-- [ ] Database accepts **remote** connections (public endpoint), not just localhost.
-- [ ] Firewall / allow-list includes Render (for a quick portfolio deploy,
-      allowing `0.0.0.0/0` with a strong password is the pragmatic choice).
-- [ ] Server is **MySQL 8.0+** and the database charset is `utf8mb4`.
-- [ ] You can connect once from your machine (proves host/port/creds before
-      blaming Render):
-      `mysql -h DB_HOST -P 3306 -u DB_USER -p -e "SELECT VERSION();"`
+## What's verified (not assumed)
 
-**TLS note:** if the provider requires TLS with a CA certificate (e.g. Aiven),
-download its CA `.pem` file, commit it (e.g. `certs/ca.pem`), and set the
-optional `DB_SSL_CA=certs/ca.pem` env var in Render — the config appends
-`ssl_ca=...&ssl_verify_cert=true` to the SQLAlchemy URL (supported natively by
-PyMySQL). Providers that don't need TLS need nothing extra.
+| Check | Result |
+|---|---|
+| Alembic migrations on a real **PostgreSQL 18** (`flask db upgrade`) | ✅ 15 tables |
+| `flask seed` on PostgreSQL (idempotent demo data) | ✅ |
+| Pages, search, sort, filters, 404 on PostgreSQL | ✅ |
+| Register/login (CSRF) + customer/seller/admin dashboards | ✅ |
+| **Double-booking prevention** (`SELECT … FOR UPDATE`) on PostgreSQL | ✅ blocked |
+| Full lifecycle: approve → pay → activate → complete → review | ✅ |
+| Dashboard aggregates (`GROUP BY`) on PostgreSQL | ✅ |
+| Legacy `postgres://` URL scheme normalization | ✅ |
+| Local dev MySQL still healthy after the changes | ✅ 200s |
+| CI (compile + templates + assets) | ✅ |
 
----
+## Step 1 — Connect the repository
 
-## 2. Create the Render service from the Blueprint
+1. Push the repo to GitHub (`divyanshh22/Rently`, branch `main`).
+2. Render → **New → Blueprint** → select the repository.
+   Render reads `render.yaml` and plans both resources:
+   the web service **and** the Postgres database.
+3. `SECRET_KEY` is auto-generated (`generateValue: true`). There are **no
+   database env vars to fill in** — `DATABASE_URL` is injected from the
+   database resource at sync time.
+4. Apply. First deploy runs the start command:
+   `flask db upgrade` → `flask seed` → `gunicorn`.
 
-1. Push this repository to GitHub (done: `divyanshh22/Rental`, branch `main`).
-2. In Render: **New → Blueprint** → connect the GitHub repo → Render reads
-   [`render.yaml`](../render.yaml) and plans the `rental-marketplace` web service.
-3. Before the first deploy, fill the env vars that the Blueprint marks for the
-   dashboard (`sync: false`):
+> Pushing to `main` alone does **not** deploy (`autoDeployTrigger: 'off'`).
+> Deploy manually from the dashboard, or set up the deploy hook in Step 3.
 
-   | Key | Value |
-   |---|---|
-   | `DB_HOST` | from Section 1 |
-   | `DB_USER` | from Section 1 |
-   | `DB_PASSWORD` | from Section 1 |
-   | `DB_NAME` | from Section 1 |
-   | `SECRET_KEY` | auto-generated by Render — leave it |
-   | `APP_CONFIG` | `production` — already set by the Blueprint |
-   | `DB_PORT` | `3306` — already set (change if needed) |
+## Step 2 — Verify the live app
 
-   **Do not attach a Render PostgreSQL database** — the app is MySQL-only and
-   will refuse a Postgres `DATABASE_URL` with a clear error.
-4. Apply. The start command runs migrations → seeds demo data → starts
-   gunicorn. First deploy takes a few minutes (free tier).
+- [ ] `https://<service>.onrender.com/` returns 200 (health check `/`).
+- [ ] Homepage shows seeded products **with images** (seed images ship in
+      `app/static/images/` and are served via `/media/products/seed/…`).
+- [ ] Register + log in; book a product end-to-end.
+- [ ] Demo logins work:
+      `admin@rently.test / admin12345`,
+      `seller1@rently.test / demo12345`,
+      `renter1@rently.test / demo12345`
 
----
+> ⚠️ The seed creates demo accounts with **publicly-known passwords** —
+> intentional for a portfolio demo. For anything private: remove
+> `flask --app run seed &&` from the start command, delete the seeded users,
+> and rotate `SECRET_KEY`.
 
-## 3. Verify the live app
+## Step 3 — Auto-deploy on push (optional)
 
-- [ ] `https://<your-service>.onrender.com/` returns 200 (health check `/`).
-- [ ] Homepage shows the seeded products **with images** (seed images ship in
-      the repo under `app/static/images/`, served via `/media/products/seed/…`).
-- [ ] Register + log in works (check the console mailer output in logs for
-      the dev e-mails).
-- [ ] Log in with a demo account and book something end-to-end:
-      - `admin@rently.test` / `admin12345`
-      - `seller1@rently.test` / `demo12345`
-      - `renter1@rently.test` / `demo12345`
-
-> ⚠️ **Demo accounts have publicly-known passwords** (they're printed by
-> `flask seed` for review purposes). That's intentional for a portfolio demo.
-> For anything private: remove `flask --app run seed &&` from the start
-> command, delete the seeded users, and change `SECRET_KEY`.
-
----
-
-## 4. Auto-deploy on push (optional but recommended)
-
-The repo already ships [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml):
-it validates the app on every push/PR, then **triggers a Render deploy on
-pushes to `main`** if a secret is configured.
+The repo ships [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml):
+CI validates the app on every push/PR, then triggers a Render deploy on pushes
+to `main` **if** a secret exists.
 
 1. Render → your service → **Settings → Build & Deploy → Deploy Hook** → copy URL.
 2. GitHub → repo → **Settings → Secrets and variables → Actions → New
-   repository secret** → name it `RENDER_DEPLOY_HOOK_URL`, paste the URL.
+   repository secret** → name `RENDER_DEPLOY_HOOK_URL`, paste the URL.
 
-Until the secret exists, CI just prints a notice and skips the deploy step.
-The Blueprint's `autoDeployTrigger: manual` means Render won't double-deploy
-on push — CI is the trigger.
+Without the secret, CI prints a notice and skips the deploy step.
 
----
+## Free-plan limitations (read this)
 
-## 5. Known limitations of the free plan
-
-| Limitation | Impact | Mitigation |
+| Limitation | Detail | What to do |
 |---|---|---|
-| **Sleeps after ~15 min idle** | First request after idle takes 30–60 s (cold start) | Render paid plans keep it always on; or use an uptime ping |
-| **Ephemeral disk** | Images uploaded by sellers/renters are **lost on every redeploy** | Seed/demo images are bundled in the repo and always survive. For user uploads: paid plan + Render Disk mounted at `/var/data`, then uncomment `UPLOAD_FOLDER=/var/data` in `render.yaml` |
-| **1 instance** | No HA/SLA | Fine for a demo; not for production traffic |
+| **Free Postgres expires 30 days after creation** | Then a 14-day grace period, then data is deleted. 1 GB storage, 256 MB RAM, no backups | Upgrade to a paid DB plan before day 30, or re-run `flask db upgrade && flask seed` on a fresh free DB (demo data only) |
+| **Web service sleeps after 15 min idle** | Cold start ≈ 1 minute | First visitor waits; paid plans stay awake |
+| **750 free instance hours/month** | Suspended until next month if exhausted | Enough for one always-on service |
+| **Ephemeral filesystem** | Seller/renter uploads are lost on redeploy/spin-down | Seed images (bundled) always survive; for user uploads attach a **paid** Render Disk at `/var/data` and uncomment `UPLOAD_FOLDER=/var/data` in `render.yaml` |
 
----
-
-## 6. Troubleshooting
+## Troubleshooting
 
 | Symptom in Render logs | Cause | Fix |
 |---|---|---|
-| `DATABASE_URL is a PostgreSQL URL, but this project runs on MySQL` | A Render Postgres DB was attached | Detach it; use the `DB_*` vars |
-| `SECRET_KEY environment variable is required in production` | Secret not set | Blueprint generates it — re-check env vars |
-| `Access denied for user '…'` | Wrong credentials or allow-list | Re-check `DB_USER`/`DB_PASSWORD`; allow Render's IPs |
-| `Can't connect to MySQL server on '…'` | Host/port unreachable or no remote access | Check `DB_HOST`/`DB_PORT`; enable public access on the provider |
-| `SSL` / certificate errors | Provider requires TLS | Set `DB_SSL_CA` to a committed `.pem` file |
-| Images 404 on fresh deploy | Uploads are ephemeral (user-uploaded only) | See Section 5; seed images should never 404 |
-| `bad request / 400` on login over HTTPS | Secure cookie misconfig | `SESSION_COOKIE_SECURE=True` is already set — check you're on `https://` |
-
----
+| `SECRET_KEY environment variable is required in production` | Secret missing | Blueprint generates it — re-apply the Blueprint |
+| `psycopg` / driver import errors | Dependencies not installed | `pip install -r requirements.txt` runs in `buildCommand`; check the build log |
+| `connection refused` / timeout to DB | DB resource not provisioned yet or wrong region | Both resources must sync; DB is `singapore` like the service |
+| `password authentication failed` | Stale `DATABASE_URL` | Re-sync the Blueprint so `fromDatabase` re-resolves the connection string |
+| Images 404 | Only user-uploaded images (ephemeral) | Seed images are bundled and should never 404 — see limitations |
+| Login works but cookies drop | HTTPS mismatch | Render serves HTTPS; `SESSION_COOKIE_SECURE=True` is already set |
+| `flask: command not found` | venv not active in start command | Render activates the venv for `startCommand`; use `python -m flask …` if ever needed |
 
 ## Local development (unchanged)
 
@@ -153,5 +104,11 @@ Copy-Item .env.example .env   # then edit your local MySQL credentials
 .\.venv\Scripts\python.exe run.py
 ```
 
-Local runs use `APP_CONFIG=development` and your local MySQL — none of the
-Render settings are needed on your machine.
+Local runs use `APP_CONFIG=development` + your local MySQL. None of the
+Render settings are needed on your machine. To smoke-test the *production*
+code path locally against MySQL, leave `DATABASE_URL` unset and run:
+
+```powershell
+$env:APP_CONFIG='production'; $env:SECRET_KEY='local-test'
+python -m flask --app run db upgrade
+```

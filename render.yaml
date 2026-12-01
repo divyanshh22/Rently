@@ -1,8 +1,11 @@
 # Render Blueprint — Product Rental Marketplace
 #
-# Render has no managed MySQL, so the database is an EXTERNAL MySQL 8
-# instance (see DEPLOYMENT.md for provider setup). The DB_* values below
-# are entered in the Render dashboard (sync: false), never in this file.
+# Provisioning: a Render-managed PostgreSQL database (databases: block)
+# wired into the web service via `fromDatabase` — DATABASE_URL is resolved
+# at sync time and never appears in Git.
+#
+# Local development keeps using MySQL (.env / DB_* vars); production on
+# Render runs PostgreSQL. See docs/DEPLOYMENT.md.
 services:
   - type: web
     name: rental-marketplace
@@ -10,9 +13,9 @@ services:
     plan: free
     region: singapore
     branch: main
-    # Deploys are triggered manually (dashboard button or the GitHub
-    # Actions deploy hook — see DEPLOYMENT.md).
-    autoDeployTrigger: manual
+    # Deploy manually (dashboard button or the GitHub Actions deploy
+    # hook) — pushes alone do not deploy.
+    autoDeployTrigger: 'off'
     buildCommand: pip install -r requirements.txt
     # 1. apply migrations  2. seed demo data (idempotent)  3. serve
     startCommand: >-
@@ -27,24 +30,19 @@ services:
         value: production
       - key: SECRET_KEY
         generateValue: true
-      # --- External MySQL connection (set values in the dashboard) ---
-      - key: DB_HOST
-        sync: false
-      - key: DB_PORT
-        value: "3306"
-      - key: DB_USER
-        sync: false
-      - key: DB_PASSWORD
-        sync: false
-      - key: DB_NAME
-        sync: false
-      # Optional: path to a CA cert file if your MySQL provider requires
-      # TLS verification (e.g. Aiven). The file must exist in the repo.
-      # - key: DB_SSL_CA
-      #   sync: false
-      #
-      # --- Persistent uploads (paid plans only) ---
-      # Uncomment to keep user uploads across deploys, after attaching a
-      # Render Disk mounted at /var/data:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rental-marketplace-db
+          property: connectionString
+      # Optional: persistent uploads (paid plan only). Uncomment after
+      # attaching a Render Disk mounted at /var/data:
       # - key: UPLOAD_FOLDER
       #   value: /var/data
+
+databases:
+  - name: rental-marketplace-db
+    plan: free
+    postgresMajorVersion: "18"
+    region: singapore
+    databaseName: rental_marketplace
+    user: rental
