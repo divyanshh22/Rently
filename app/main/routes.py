@@ -24,6 +24,9 @@ def product_media(filename):
     this route never exposes other upload folders (avatars, documents).
     """
     folder = os.path.join(current_app.config["UPLOAD_FOLDER"], "products")
-    if not os.path.isfile(os.path.join(folder, filename)):
-        abort(404)
-    return send_from_directory(folder, filename, max_age=3600)
+    if os.path.isfile(os.path.join(folder, filename)):
+        return send_from_directory(folder, filename, max_age=3600)
+    if filename.startswith("seed/"):
+        seed_folder = os.path.join(current_app.static_folder, "images", "products")
+        return send_from_directory(seed_folder, filename, max_age=3600)
+    abort(404)
