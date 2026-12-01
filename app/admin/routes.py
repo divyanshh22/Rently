@@ -14,6 +14,7 @@ from app.models import Payment, Product, Refund, RentalBooking
 from app.services import payment_service, report_service
 from app.services.payment_service import PaymentError
 from app.utils.decorators import roles_required
+from app.utils.currency import format_inr
 
 
 # --------------------------------------------------------------------------
@@ -83,7 +84,7 @@ def process_refund(refund_id):
     try:
         payment_service.process_refund(refund, current_user)
         flash(
-            f"Refund of ${refund.amount:,.2f} processed — "
+            f"Refund of {format_inr(refund.amount)} processed — "
             f"payment {refund.payment.reference_display} is "
             f"{'REFUNDED' if refund.payment.status == Payment.REFUNDED else 'partially refunded'}.",
             "success",
