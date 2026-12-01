@@ -40,78 +40,78 @@ CATEGORIES = [
 
 USERS = [
     # (name, username, email, password, role, city)
-    ("Platform Admin", "admin", "admin@rently.test", ADMIN_PASSWORD, Role.ADMIN, "New York"),
-    ("GearHub Rentals", "seller1", "seller1@rently.test", DEMO_PASSWORD, Role.SELLER, "San Francisco"),
-    ("Urban Supply Co.", "seller2", "seller2@rently.test", DEMO_PASSWORD, Role.SELLER, "Austin"),
-    ("Maya Rivera", "renter1", "renter1@rently.test", DEMO_PASSWORD, Role.CUSTOMER, "San Francisco"),
-    ("David Kim", "renter2", "renter2@rently.test", DEMO_PASSWORD, Role.CUSTOMER, "Denver"),
+    ("Platform Admin", "admin", "admin@rently.test", ADMIN_PASSWORD, Role.ADMIN, "New Delhi"),
+    ("GearHub Rentals", "seller1", "seller1@rently.test", DEMO_PASSWORD, Role.SELLER, "Mumbai"),
+    ("Urban Supply Co.", "seller2", "seller2@rently.test", DEMO_PASSWORD, Role.SELLER, "Bengaluru"),
+    ("Maya Rivera", "renter1", "renter1@rently.test", DEMO_PASSWORD, Role.CUSTOMER, "Hyderabad"),
+    ("David Kim", "renter2", "renter2@rently.test", DEMO_PASSWORD, Role.CUSTOMER, "Jaipur"),
 ]
 
 # (slug, title, category_slug, seller_no, city, daily, weekly, monthly,
 #  deposit, min_days, max_days, views, description)
 PRODUCTS = [
     ("macbook-pro-14", "MacBook Pro 14-inch (M3)", "laptops-computers", 1,
-     "San Francisco", 45, 280, 950, 200, 1, 30, 412,
+     "Mumbai", 45, 280, 950, 200, 1, 30, 412,
      "Apple MacBook Pro 14\" with M3 chip, 16GB RAM and 512GB SSD. Ideal for "
      "developers, video editing and heavy multitasking. Comes with charger and sleeve."),
     ("dell-xps-15", "Dell XPS 15 Creator", "laptops-computers", 1,
-     "San Francisco", 35, 220, 780, 150, 1, 45, 268,
+     "Bengaluru", 35, 220, 780, 150, 1, 45, 268,
      "Dell XPS 15 with Core i7, 32GB RAM and a stunning 4K OLED display. A "
      "workhorse for designers and remote work sprints."),
     ("sony-a7-iii-kit", "Sony A7 III Kit", "cameras-photography", 1,
-     "San Francisco", 50, 320, 1100, 350, 2, 30, 531,
+     "Jaipur", 50, 320, 1100, 350, 2, 30, 531,
      "Full-frame mirrorless camera with 28-70mm kit lens, 3 batteries, 128GB "
      "card and hard case. Wedding, travel and street photography ready."),
     ("canon-eos-r6", "Canon EOS R6 + 24-105mm", "cameras-photography", 2,
-     "Austin", 45, 290, 990, 300, 2, 21, 377,
+     "Pune", 45, 290, 990, 300, 2, 21, 377,
      "Canon EOS R6 body with 24-105mm f/4-7.1 lens, perfect for events and "
      "wildlife. Includes strap, charger and padded bag."),
     ("playstation-5", "PlayStation 5 Slim", "gaming-consoles", 1,
-     "San Francisco", 25, 160, 560, 150, 1, 30, 624,
+     "Hyderabad", 25, 160, 560, 150, 1, 30, 624,
      "PS5 Slim disc edition with one DualSense controller and HDMI cable. "
      "Great for parties, weekend sessions or trying before you buy."),
     ("nintendo-switch-oled", "Nintendo Switch OLED", "gaming-consoles", 2,
-     "Austin", 18, 115, 400, 100, 1, 45, 489,
+     "Chennai", 18, 115, 400, 100, 1, 45, 489,
      "Switch OLED with dock, two Joy-Cons and a carrying case. Family trips "
      "and couch multiplayer sorted."),
     ("office-chair-ergo", "Ergonomic Office Chair", "furniture", 2,
-     "Austin", 12, 70, 240, 60, 7, 90, 156,
+     "New Delhi", 12, 70, 240, 60, 7, 90, 156,
      "Fully adjustable ergonomic chair with lumbar support, breathable mesh "
      "and headrest. Perfect for temporary home-office setups."),
     ("three-seater-sofa", "3-Seater Fabric Sofa", "furniture", 2,
-     "Austin", 30, 190, 650, 250, 7, 120, 143,
+     "Kolkata", 30, 190, 650, 250, 7, 120, 143,
      "Modern grey three-seater sofa, easy to assemble and clean. Moving "
      "between apartments or hosting guests for a few weeks."),
     ("iphone-14-pro", "iPhone 14 Pro 256GB", "electronics", 1,
-     "San Francisco", 20, 130, 450, 300, 1, 30, 358,
+     "Mumbai", 20, 130, 450, 300, 1, 30, 358,
      "Unlocked iPhone 14 Pro with case and MagSafe charger. Great as a "
      "backup phone or to test the iOS ecosystem before buying."),
     ("ipad-air-5", "iPad Air 5 + Magic Keyboard", "electronics", 1,
-     "San Francisco", 15, 95, 330, 200, 1, 45, 247,
+     "Noida", 15, 95, 330, 200, 1, 45, 247,
      "iPad Air 5 with Magic Keyboard and Apple Pencil. Note-taking, drawing "
      "or a light travel laptop replacement."),
     ("mountain-bike-29", "Mountain Bike 29-inch", "sports-equipment", 2,
-     "Denver", 18, 115, 400, 120, 1, 21, 302,
+     "Dehradun", 18, 115, 400, 120, 1, 21, 302,
      "Aluminium 29\" mountain bike with hydraulic disc gears, size L. Trail "
      "ready, tuned and cleaned before every rental."),
     ("camping-tent-4p", "4-Person Camping Tent", "sports-equipment", 2,
-     "Denver", 12, 75, 260, 50, 2, 30, 189,
+     "Rishikesh", 12, 75, 260, 50, 2, 30, 189,
      "Waterproof four-person tent with poles, stakes and carry bag. Sets up "
      "in under 10 minutes — festivals and weekends covered."),
     ("bosch-drill-set", "Cordless Drill Set", "tools-machinery", 1,
-     "San Francisco", 10, 60, 210, 40, 1, 30, 221,
+     "Pune", 10, 60, 210, 40, 1, 30, 221,
      "Bosch cordless drill with two batteries, charger and a 40-piece bit "
      "set. Flat-pack assembly and light renovation jobs."),
     ("angle-grinder", "Angle Grinder 125mm", "tools-machinery", 2,
-     "Austin", 8, 50, 175, 40, 1, 21, 134,
+     "Ahmedabad", 8, 50, 175, 40, 1, 21, 134,
      "125mm angle grinder with cutting and grinding discs plus safety "
      "guard. Metalwork and tile cutting, eye protection included."),
     ("fender-stratocaster", "Fender Stratocaster", "musical-instruments", 1,
-     "San Francisco", 20, 130, 450, 350, 2, 45, 276,
+     "Kochi", 20, 130, 450, 350, 2, 45, 276,
      "Classic Fender Stratocaster in sunburst with gig bag and cable. "
      "Recordings, gigs or a week of trying one before buying."),
     ("yamaha-psr-keyboard", "Yamaha 61-Key Keyboard", "musical-instruments", 2,
-     "Austin", 15, 95, 330, 120, 1, 60, 167,
+     "Indore", 15, 95, 330, 120, 1, 60, 167,
      "Yamaha 61-key portable keyboard with stand, power supply and "
      "sustain pedal. Lessons, practice and small performances."),
 ]
@@ -125,7 +125,7 @@ REVIEWS = [
     ("playstation-5", "renter1", 4,
      "Great fun for the weekend. Pickup took a little longer than expected but the console was perfect."),
     ("mountain-bike-29", "renter2", 5,
-     "Trail-ready and comfortable. Would rent again on my next trip to Denver."),
+     "Trail-ready and comfortable. Would rent again on my next trip to Dehradun."),
     ("three-seater-sofa", "renter1", 4,
      "Exactly as described. Delivery would make it five stars, but the sofa itself was spotless."),
     ("fender-stratocaster", "renter2", 5,
@@ -161,6 +161,8 @@ def _seed_users() -> dict[str, User]:
             )
             user.set_password(password)
             db.session.add(user)
+        else:
+            user.location = city
         by_username[username] = user
     db.session.commit()
     return by_username
@@ -200,6 +202,8 @@ def _seed_products(cats: dict[str, Category], users: dict[str, User]) -> dict[st
                     is_primary=True,
                 )
             )
+        else:
+            product.location = city
         by_slug[slug] = product
     db.session.commit()
     return by_slug
