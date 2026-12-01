@@ -31,8 +31,8 @@
     </div>
     <div class="stat-card">
       <span class="stat-label">Net revenue</span>
-      <strong class="stat-value">${{ '%.0f'|format(stats.net_revenue) }}</strong>
-      <span class="stat-sub">GMV ${{ '%.0f'|format(stats.gmv) }}</span>
+      <strong class="stat-value">{{ stats.net_revenue|inr(0) }}</strong>
+      <span class="stat-sub">GMV {{ stats.gmv|inr(0) }}</span>
     </div>
   </div>
 
@@ -53,7 +53,7 @@
                 <strong>{{ p.title }}</strong>
                 <small>
                   {{ p.seller.full_name }} · {{ p.category.name }} ·
-                  ${{ '%.0f'|format(p.daily_price) }}/day · {{ p.location }}
+                  {{ p.daily_price|inr(0) }}/day · {{ p.location }}
                 </small>
               </div>
               <div class="mod-actions">
@@ -97,7 +97,7 @@
             {% for r in stats.refund_queue %}
               <div class="mod-row">
                 <div class="mini-main">
-                  <strong>${{ '%.2f'|format(r.amount) }}</strong>
+                  <strong>{{ r.amount|inr }}</strong>
                   <small>
                     {{ r.payment.reference_display }} ·
                     {{ r.payment.payment_type|title }} ·
@@ -108,7 +108,7 @@
                 <div class="mod-actions">
                   <form method="POST"
                         action="{{ url_for('admin.process_refund', refund_id=r.id) }}"
-                        onsubmit="return confirm('Process this refund of ${{ '%.2f'|format(r.amount) }}?');">
+                        onsubmit="return confirm('Process this refund of {{ r.amount|inr }}?');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="btn btn-sm btn-accent">Process</button>
                   </form>
@@ -132,9 +132,9 @@
       <section class="card-line mt-4">
         <h2 class="h6 mb-3">Revenue</h2>
         <ul class="money-list">
-          <li><span>Gross volume</span><strong>${{ '%.2f'|format(stats.gmv) }}</strong></li>
-          <li><span>Refunded</span><strong class="text-danger">−${{ '%.2f'|format(stats.refunded_total) }}</strong></li>
-          <li class="money-total"><span>Net revenue</span><strong>${{ '%.2f'|format(stats.net_revenue) }}</strong></li>
+          <li><span>Gross volume</span><strong>{{ stats.gmv|inr }}</strong></li>
+          <li><span>Refunded</span><strong class="text-danger">−{{ stats.refunded_total|inr }}</strong></li>
+          <li class="money-total"><span>Net revenue</span><strong>{{ stats.net_revenue|inr }}</strong></li>
         </ul>
       </section>
     </aside>
@@ -165,7 +165,7 @@
                 <td>{{ b.product.title }}</td>
                 <td>{{ b.renter.full_name }}</td>
                 <td>{{ b.start_date.strftime('%b %d') }} – {{ b.end_date.strftime('%b %d, %Y') }}</td>
-                <td class="text-end">${{ '%.0f'|format(b.total_amount) }}</td>
+                <td class="text-end">{{ b.total_amount|inr(0) }}</td>
                 <td><span class="status status-{{ b.status|lower }}">{{ b.status|title }}</span></td>
               </tr>
             {% endfor %}
