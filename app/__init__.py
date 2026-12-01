@@ -10,11 +10,13 @@ from flask import Flask, render_template
 
 from config import get_config
 from app.extensions import csrf, db, login_manager, migrate
+from app.utils.currency import format_inr
 
 
 def create_app(config_name: str | None = None) -> Flask:
     app = Flask(__name__)
     app.config.from_object(get_config(config_name))
+    app.jinja_env.filters["inr"] = format_inr
 
     # Create upload folders (uploads/products, uploads/avatars, ...)
     config_cls = get_config(config_name)
