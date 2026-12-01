@@ -51,9 +51,9 @@
 
     <div class="p-card-foot">
       <div class="p-price">
-        <strong>${{ '%.0f'|format(product.daily_price) }}</strong><span>/day</span>
+        <strong>{{ product.daily_price|inr(0) }}</strong><span>/day</span>
       </div>
-      <span class="p-deposit">${{ '%.0f'|format(product.security_deposit) }} deposit</span>
+      <span class="p-deposit">{{ product.security_deposit|inr(0) }} deposit</span>
     </div>
   </div>
 </article>
