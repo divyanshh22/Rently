@@ -36,16 +36,16 @@ class ProductForm(FlaskForm):
     )
 
     daily_price = DecimalField(
-        "Daily price ($)", places=2, validators=[DataRequired(), NumberRange(min=0.01)]
+        "Daily price (₹)", places=2, validators=[DataRequired(), NumberRange(min=0.01)]
     )
     weekly_price = DecimalField(
-        "Weekly price ($, optional)", places=2, validators=[Optional(), NumberRange(min=0)]
+        "Weekly price (₹, optional)", places=2, validators=[Optional(), NumberRange(min=0)]
     )
     monthly_price = DecimalField(
-        "Monthly price ($, optional)", places=2, validators=[Optional(), NumberRange(min=0)]
+        "Monthly price (₹, optional)", places=2, validators=[Optional(), NumberRange(min=0)]
     )
     security_deposit = DecimalField(
-        "Security deposit ($, refundable)", places=2,
+        "Security deposit (₹, refundable)", places=2,
         validators=[Optional(), NumberRange(min=0)],
     )
     min_rental_days = IntegerField(
