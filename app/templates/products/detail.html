@@ -79,7 +79,7 @@
       <div class="spec-grid">
         <div class="spec"><span>Min rental</span><strong>{{ product.min_rental_days }} day{{ 's' if product.min_rental_days != 1 }}</strong></div>
         <div class="spec"><span>Max rental</span><strong>{{ product.max_rental_days }} days</strong></div>
-        <div class="spec"><span>Deposit</span><strong>${{ '%.0f'|format(product.security_deposit) }} (refundable)</strong></div>
+        <div class="spec"><span>Deposit</span><strong>{{ product.security_deposit|inr(0) }} (refundable)</strong></div>
         <div class="spec"><span>Pickup city</span><strong>{{ product.location }}</strong></div>
       </div>
     </section>
@@ -182,22 +182,22 @@
          data-max="{{ product.max_rental_days }}">
 
       <div class="price-head">
-        <div class="p-price"><strong>${{ '%.0f'|format(product.daily_price) }}</strong><span>/day</span></div>
+        <div class="p-price"><strong>{{ product.daily_price|inr(0) }}</strong><span>/day</span></div>
         <span class="p-badge {{ 'p-badge-busy' if not available_today else 'p-badge-ok' }}">
           {{ 'Booked today' if not available_today else 'Available today' }}
         </span>
       </div>
 
       <ul class="rate-list">
-        <li><span>Daily</span><strong>${{ '%.0f'|format(product.daily_price) }}</strong></li>
+        <li><span>Daily</span><strong>{{ product.daily_price|inr(0) }}</strong></li>
         {% if product.weekly_price %}
-          <li><span>Weekly</span><strong>${{ '%.0f'|format(product.weekly_price) }}</strong></li>
+          <li><span>Weekly</span><strong>{{ product.weekly_price|inr(0) }}</strong></li>
         {% endif %}
         {% if product.monthly_price %}
-          <li><span>Monthly</span><strong>${{ '%.0f'|format(product.monthly_price) }}</strong></li>
+          <li><span>Monthly</span><strong>{{ product.monthly_price|inr(0) }}</strong></li>
         {% endif %}
         <li class="rate-deposit"><span>Security deposit <small>(refunded on return)</small></span>
-          <strong>${{ '%.0f'|format(product.security_deposit) }}</strong></li>
+          <strong>{{ product.security_deposit|inr(0) }}</strong></li>
       </ul>
 
       <div class="calc">
@@ -212,13 +212,13 @@
         <div class="calc-breakdown" id="calcBreakdown" hidden>
           <div class="calc-rows" id="calcRows"></div>
           <div class="calc-total">
-            <span>Rental total</span><strong id="calcRental">$0</strong>
+            <span>Rental total</span><strong id="calcRental">₹0</strong>
           </div>
           <div class="calc-total calc-total-deposit">
-            <span>+ refundable deposit</span><strong id="calcDeposit">$0</strong>
+            <span>+ refundable deposit</span><strong id="calcDeposit">₹0</strong>
           </div>
           <div class="calc-grand">
-            <span>Due at booking</span><strong id="calcGrand">$0</strong>
+            <span>Due at booking</span><strong id="calcGrand">₹0</strong>
           </div>
         </div>
 
