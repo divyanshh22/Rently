@@ -34,9 +34,9 @@
     </div>
     <div class="stat-card">
       <span class="stat-label">Total spent</span>
-      <strong class="stat-value">${{ '%.0f'|format(stats.spent) }}</strong>
+      <strong class="stat-value">{{ stats.spent|inr(0) }}</strong>
       <span class="stat-sub">
-        {% if stats.refunded %}${{ '%.0f'|format(stats.refunded) }} refunded{% else %}lifetime payments{% endif %}
+        {% if stats.refunded %}{{ stats.refunded|inr(0) }} refunded{% else %}lifetime payments{% endif %}
       </span>
     </div>
   </div>
@@ -61,7 +61,7 @@
                 </small>
               </div>
               <div class="mini-amount">
-                <strong>${{ '%.0f'|format(b.total_amount) }}</strong>
+                <strong>{{ b.total_amount|inr(0) }}</strong>
               </div>
               <span class="status status-{{ b.status|lower }}">{{ b.status|title }}</span>
             </a>
