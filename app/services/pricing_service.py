@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
+from app.utils.currency import format_inr
+
 
 def _money(value) -> Decimal:
     """Normalise int/float/str/None into a 2-dp Decimal."""
@@ -87,15 +89,15 @@ def quote(
     if months:
         amount = _money(months * monthly)
         q.rental_price += amount
-        q.lines.append((f"{months} month(s) x ${monthly:,.2f}", amount))
+        q.lines.append((f"{months} month(s) x {format_inr(monthly)}", amount))
     if weeks:
         amount = _money(weeks * weekly)
         q.rental_price += amount
-        q.lines.append((f"{weeks} week(s) x ${weekly:,.2f}", amount))
+        q.lines.append((f"{weeks} week(s) x {format_inr(weekly)}", amount))
     if remaining:
         amount = _money(remaining * daily)
         q.rental_price += amount
-        q.lines.append((f"{remaining} day(s) x ${daily:,.2f}", amount))
+        q.lines.append((f"{remaining} day(s) x {format_inr(daily)}", amount))
 
     q.total_amount = q.rental_price + q.additional_charges + q.security_deposit
     return q
