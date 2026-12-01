@@ -34,6 +34,7 @@ from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models import Payment, Refund, RentalBooking
 from app.models.mixins import utcnow
+from app.utils.currency import format_inr
 
 
 class PaymentError(Exception):
@@ -312,7 +313,7 @@ def queue_refund(payment: Payment, amount, reason: str) -> Refund:
     remaining = refundable_remaining(payment)
     if amount > remaining:
         raise PaymentError(
-            f"Refund exceeds the refundable amount (${remaining:,.2f})."
+            f"Refund exceeds the refundable amount ({format_inr(remaining)})."
         )
 
     refund = Refund(
