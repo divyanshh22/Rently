@@ -63,15 +63,15 @@
 
             <ul class="rate-list mt-4">
               {% for label, amount in price.lines %}
-                <li><span>{{ label }}</span><strong>${{ '%.2f'|format(amount) }}</strong></li>
+                <li><span>{{ label }}</span><strong>{{ amount|inr }}</strong></li>
               {% endfor %}
               <li><span>Security deposit <small>(refunded on return)</small></span>
-                <strong>${{ '%.2f'|format(price.security_deposit) }}</strong></li>
+                <strong>{{ price.security_deposit|inr }}</strong></li>
             </ul>
 
             <div class="calc-grand">
               <span>Due if approved</span>
-              <strong>${{ '%.2f'|format(price.total_amount) }}</strong>
+              <strong>{{ price.total_amount|inr }}</strong>
             </div>
 
             <p class="calc-hint">
