@@ -1,0 +1,24 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#e8f0fe", "primaryTextColor": "#0d1b33", "primaryBorderColor": "#2f6fed", "lineColor": "#5b7ba6", "secondaryColor": "#f4f6fa", "tertiaryColor": "#ffffff", "fontFamily": "Segoe UI, Arial", "fontSize": "13px"}}}%%
+flowchart LR
+    subgraph Dev["Local development"]
+        D1["Windows · Python 3.13"] --> D2["flask run<br/>127.0.0.1:5000"]
+        D2 --> D3[("MySQL 8<br/>rental_marketplace<br/>.env DB_* vars")]
+        D2 -. "console mailer" .-> D4["terminal output"]
+    end
+
+    subgraph CI["GitHub Actions — ci-cd.yml"]
+        C1["push / PR to main"] --> C2["compileall app + run.py + config.py"]
+        C2 --> C3["pytest tests/ -q<br/>213 tests"]
+        C3 --> C4["template + asset smoke test"]
+        C4 --> C5["main only: trigger<br/>Render deploy hook"]
+    end
+
+    subgraph Prod["Render — production"]
+        P1["Web service · free · singapore<br/>gunicorn 2 workers"] --> P2["flask db upgrade<br/>flask seed"]
+        P1 --> P3[("Render PostgreSQL 18<br/>DATABASE_URL<br/>fromDatabase wiring")]
+        P1 --> P4["SECRET_KEY generated<br/>BASE_URL · APP_CONFIG=production"]
+        P1 -. "ephemeral FS" .-> P5["uploads/ lost on redeploy<br/>(UPLOAD_FOLDER opt-in)"]
+    end
+
+    D3 -. "same code, .env" .- CI
+    C5 --> P1

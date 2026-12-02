@@ -1,0 +1,23 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#e8f0fe", "primaryTextColor": "#0d1b33", "primaryBorderColor": "#2f6fed", "lineColor": "#5b7ba6", "secondaryColor": "#f4f6fa", "tertiaryColor": "#ffffff", "fontFamily": "Segoe UI, Arial", "fontSize": "14px"}}}%%
+sequenceDiagram
+    actor U as User
+    participant B as Browser<br/>(Bootstrap UI)
+    participant R as Route<br/>(Blueprint)
+    participant F as Flask-WTF Form
+    participant S as Service layer
+    participant D as Database
+
+    U->>B: Opens page / submits form
+    B->>R: HTTP GET / POST (CSRF token)
+    R->>F: validate_on_submit()
+    alt validation failed
+        F-->>R: errors
+        R-->>B: re-render form + flash message
+    else valid
+        R->>S: call business function
+        S->>D: query / write (one transaction)
+        D-->>S: result
+        S-->>R: value or safe domain error
+        R->>B: render_template / redirect + flash
+    end
+    Note over R,B: after_request adds security headers<br/>X-Frame-Options · nosniff · Referrer-Policy

@@ -1,0 +1,25 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#e8f0fe", "primaryTextColor": "#0d1b33", "primaryBorderColor": "#2f6fed", "lineColor": "#5b7ba6", "secondaryColor": "#f4f6fa", "tertiaryColor": "#ffffff", "fontFamily": "Segoe UI, Arial", "fontSize": "14px"}}}%%
+stateDiagram-v2
+    [*] --> PENDING : renter submits request<br/>price snapshot + history row written
+
+    PENDING --> APPROVED : owner approves<br/>(calendar re-checked)
+    PENDING --> REJECTED : owner rejects (reason required)
+    PENDING --> CANCELLED : renter / owner / admin cancels
+
+    APPROVED --> ACTIVE : renter pays → owner hands over<br/>requires verified SUCCESS payment
+    APPROVED --> CANCELLED : either side cancels<br/>full refund queued
+
+    ACTIVE --> COMPLETED : product returned<br/>deposit-only refund queued
+
+    REJECTED --> [*]
+    CANCELLED --> [*]
+    COMPLETED --> [*]
+
+    note right of PENDING
+        BLOCKING_STATUSES = PENDING, APPROVED, ACTIVE
+        only these occupy the calendar
+    end note
+    note right of ACTIVE
+        every transition writes a
+        booking_status_history row
+    end note

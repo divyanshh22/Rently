@@ -1,0 +1,148 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#e8f0fe", "primaryTextColor": "#0d1b33", "primaryBorderColor": "#2f6fed", "lineColor": "#5b7ba6", "secondaryColor": "#f4f6fa", "tertiaryColor": "#ffffff", "fontFamily": "Segoe UI, Arial", "fontSize": "13px"}}}%%
+erDiagram
+    roles ||--o{ users : "role_id"
+    users ||--o{ products : "seller_id"
+    users ||--o{ rental_bookings : "renter_id"
+    users ||--o{ reviews : "reviewer_id"
+    users ||--o{ wishlist : "user_id"
+    users ||--o{ complaints : "reporter_id"
+    users ||--o{ password_reset_tokens : "user_id"
+    users ||--o{ payments : "payer_id"
+    users ||--o{ refunds : "processed_by"
+    users ||--o{ booking_status_history : "changed_by"
+    categories ||--o{ products : "category_id"
+    categories ||--o{ categories : "parent_id"
+    products ||--o{ product_images : "product_id"
+    products ||--o{ product_blocked_dates : "product_id"
+    products ||--o{ rental_bookings : "product_id"
+    products ||--o{ reviews : "product_id"
+    products ||--o{ wishlist : "product_id"
+    rental_bookings ||--o{ booking_status_history : "booking_id"
+    rental_bookings ||--o{ payments : "booking_id"
+    rental_bookings ||--o{ refunds : "booking_id"
+    rental_bookings ||--o{ reviews : "booking_id"
+    rental_bookings ||--o{ complaints : "booking_id"
+    payments ||--o{ refunds : "payment_id"
+
+    roles {
+        int id PK
+        string name "UQ"
+        string description
+    }
+    users {
+        int id PK
+        int role_id FK
+        string username "UQ"
+        string email "UQ"
+        string password_hash
+        string full_name
+        bool is_active
+        bool is_verified
+        datetime last_login
+    }
+    password_reset_tokens {
+        int id PK
+        int user_id FK
+        string token_hash "UQ"
+        datetime expires_at
+        datetime used_at
+    }
+    categories {
+        int id PK
+        string name "UQ"
+        string slug "UQ"
+        int parent_id FK
+        bool is_active
+    }
+    products {
+        int id PK
+        int seller_id FK
+        int category_id FK
+        string title
+        string slug "UQ"
+        decimal daily_price
+        decimal weekly_price
+        decimal monthly_price
+        decimal security_deposit
+        int min_rental_days
+        int max_rental_days
+        bool is_active
+        string approval_status
+        int views_count
+    }
+    product_images {
+        int id PK
+        int product_id FK
+        string filename
+        int sort_order "UQ"
+        bool is_primary
+    }
+    product_blocked_dates {
+        int id PK
+        int product_id FK
+        date blocked_date "UQ"
+        string reason
+    }
+    rental_bookings {
+        int id PK
+        string reference "UQ"
+        int product_id FK
+        int renter_id FK
+        date start_date
+        date end_date
+        int rental_days
+        decimal daily_rate
+        decimal rental_price
+        decimal total_amount
+        string status
+        string cancel_reason
+    }
+    booking_status_history {
+        int id PK
+        int booking_id FK
+        string old_status
+        string new_status
+        int changed_by FK
+        string note
+    }
+    payments {
+        int id PK
+        int booking_id FK
+        int payer_id FK
+        decimal amount
+        string payment_type "UQ"
+        string status
+        string transaction_ref "UQ"
+        datetime paid_at
+    }
+    refunds {
+        int id PK
+        int payment_id FK
+        int booking_id FK
+        decimal amount
+        string status
+        string reason
+        int processed_by FK
+    }
+    reviews {
+        int id PK
+        int product_id FK
+        int reviewer_id FK
+        int booking_id FK
+        int rating
+        string comment
+    }
+    wishlist {
+        int id PK
+        int user_id FK
+        int product_id FK
+    }
+    complaints {
+        int id PK
+        int reporter_id FK
+        int booking_id FK
+        string subject
+        string status
+        string admin_note
+    }
+

@@ -21,6 +21,12 @@ uploads/
 .coverage
 htmlcov/
 
+# Documentation build tooling / intermediates
+documentation/node_modules/
+documentation/build/
+# Built PDF stays local — not pushed to the repo
+documentation/Rently_Technical_Documentation.pdf
+
 # IDE / OS
 .vscode/
 .idea/

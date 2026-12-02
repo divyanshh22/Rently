@@ -1,0 +1,30 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#e8f0fe", "primaryTextColor": "#0d1b33", "primaryBorderColor": "#2f6fed", "lineColor": "#5b7ba6", "secondaryColor": "#f4f6fa", "tertiaryColor": "#ffffff", "fontFamily": "Segoe UI, Arial", "fontSize": "14px"}}}%%
+sequenceDiagram
+    actor R as Renter
+    participant P as payments route
+    participant S as payment_service
+    participant G as Simulated gateway
+    participant D as Database
+    participant A as Admin
+
+    Note over R,D: Booking must be APPROVED · only the renter may pay
+    R->>P: POST /payments/<ref>/pay (card number)
+    P->>S: charge_booking(booking, renter, card)
+    S->>D: get-or-create PENDING rows<br/>UNIQUE booking_id+payment_type blocks double charge
+    S->>G: gateway_charge(total, card, ref)
+    G-->>S: signed response {ref, amount, status, signature}
+    S->>S: verify HMAC-SHA256 + amount match
+    alt signature/amount mismatch
+        S-->>P: PaymentError (nothing recorded)
+    else declined (...0000)
+        S->>D: rows = FAILED, commit
+        S-->>P: "card declined"
+    else succeeded (...4242)
+        S->>D: rows = SUCCESS + paid_at, commit
+        S-->>P: redirect + flash
+    end
+
+    Note over R,A: On CANCEL → full refund queued · On COMPLETE → deposit refund queued
+    D->>A: Refund REQUESTED appears in admin queue
+    A->>S: process_refund / reject_refund
+    S->>D: refund PROCESSED → payment REFUNDED when fully covered

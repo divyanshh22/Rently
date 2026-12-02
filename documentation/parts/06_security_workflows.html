@@ -1,0 +1,180 @@
+<!-- ==================== 11. AUTH & SECURITY ==================== -->
+<h2 id="sec-11">11. Authentication and Security</h2>
+
+<figure>
+  <img class="tall" src="../diagrams/03_auth.png" alt="Authentication and session flow">
+  <figcaption>Figure 4 — Login flow with brute-force protection, and how every later request
+  re-checks the session, role and account status.</figcaption>
+</figure>
+
+<h3>11.1 How login works</h3>
+<ol>
+  <li>User submits identifier (e-mail <strong>or</strong> username) + password
+      + optional “remember me”.</li>
+  <li>The route checks the <strong>rate limiter</strong>: 10 failed attempts
+      per identifier in 900 seconds → HTTP 429 (in-memory counter; see
+      limitations §15).</li>
+  <li><code>auth_service.authenticate()</code> looks up the user and runs
+      <code>check_password_hash()</code> — a salted scrypt/pbkdf2 hash; the
+      plaintext exists only inside this call.</li>
+  <li>Failure: record the attempt and show a <strong>vague</strong> error
+      (“invalid credentials”) — never “no such e-mail”, which would allow
+      account enumeration.</li>
+  <li>Success: <code>login_user()</code>, clear the failure counter, stamp
+      <code>last_login</code>, redirect to <code>next</code> — but only if it is
+      a local path (<code>/…</code>, not <code>//host</code>, no backslashes, no
+      <code>javascript:</code>) else home. This blocks open-redirect attacks.</li>
+</ol>
+
+<h3>11.2 Password reset — token lifecycle</h3>
+<ul>
+  <li>Token = <code>secrets.token_urlsafe(32)</code>; only its
+      <strong>SHA-256 hash</strong> is stored (<code>token_hash</code> UQ). A
+      leaked DB row cannot be replayed.</li>
+  <li><strong>TTL 30 minutes</strong> (<code>expires_at</code>) and
+      <strong>single-use</strong> (<code>used_at</code> stamped on success).</li>
+  <li>The mail containing the raw link is marked
+      <code>sensitive=True</code>: the console mailer prints only
+      <em>“body withheld: contains a credential”</em> unless DEBUG is on —
+      production log drains never see the token.</li>
+  <li>Link host comes from <code>BASE_URL</code> (set in Render), so
+      Host-header poisoning cannot rewrite the link.</li>
+</ul>
+
+<h3>11.3 Session &amp; cookie hardening</h3>
+<table class="compact">
+  <thead><tr><th style="width:36%">Control</th><th>Setting</th></tr></thead>
+  <tbody>
+    <tr><td>Session protection</td><td><code>login_manager.session_protection = "strong"</code> — session invalidated on IP/UA change</td></tr>
+    <tr><td>Remember-me cookie</td><td><code>REMEMBER_COOKIE_SECURE</code> + <code>HTTPONLY</code> in production</td></tr>
+    <tr><td>Scheme</td><td><code>PREFERRED_URL_SCHEME=https</code> behind Render's proxy</td></tr>
+    <tr><td>Secret key</td><td><code>SECRET_KEY</code> from environment (never committed; <code>.env</code> is git-ignored)</td></tr>
+    <tr><td>Session cookie</td><td>HttpOnly, SameSite=Lax, Secure in production</td></tr>
+  </tbody>
+</table>
+
+<h3>11.4 Security headers (every response)</h3>
+<p>Applied in <code>@app.after_request</code> inside the factory — including
+403/404/500 pages:</p>
+<ul>
+  <li><code>X-Frame-Options: DENY</code> — clickjacking blocked</li>
+  <li><code>X-Content-Type-Options: nosniff</code> — no MIME sniffing</li>
+  <li><code>Referrer-Policy: strict-origin-when-cross-origin</code></li>
+  <li><code>Content-Security-Policy</code> — CDN + inline styles as used by the
+      templates</li>
+</ul>
+
+<h3>11.5 CSRF &amp; input validation</h3>
+<p><code>CSRFProtect</code> wraps the whole app: every POST form carries a
+token Flask-WTF validates server-side. Validation is always server-side
+(WTForms validators: <code>DataRequired</code>, <code>Length</code>,
+<code>Regexp</code>, <code>Email</code>, <code>NumberRange</code>,
+<code>EqualTo</code> for password confirmation) — JavaScript is only a
+convenience layer and can be bypassed without losing security.</p>
+
+<h3>11.6 Authorization model</h3>
+<table class="compact">
+  <thead><tr><th style="width:20%">Role</th><th style="width:42%">Can do</th><th>Enforced by</th></tr></thead>
+  <tbody>
+    <tr><td><span class="badge">ADMIN</span></td><td>Moderate listings, process/reject refunds, view platform dashboard, delete any review</td><td><code>@roles_required("ADMIN")</code> on all <span class="mono">/admin/*</span></td></tr>
+    <tr><td><span class="badge">SELLER</span></td><td>CRUD own products, manage gallery, approve/reject/activate/complete bookings on own items, view seller dashboard</td><td><code>@roles_required(Role.SELLER)</code> + <code>owned_product_or_none()</code> ownership check (403 otherwise)</td></tr>
+    <tr><td><span class="badge">CUSTOMER</span></td><td>Browse, book, pay, cancel own bookings, wishlist, review own completed rentals, customer dashboard</td><td><code>@login_required</code> + service-level checks (<code>renter_id == user.id</code>)</td></tr>
+  </tbody>
+</table>
+
+<div class="plain">
+  <span class="lbl">Defense in depth</span>
+  <p>No single layer is trusted alone: the route checks the role, the service
+  re-checks ownership, and the database rejects inconsistent states (CHECK +
+  UNIQUE). The 15-test RBAC matrix in <span class="mono">test_rbac.py</span>
+  proves each cell of the permission table.</p>
+</div>
+
+<!-- ==================== 12. FEATURE WORKFLOWS ==================== -->
+<h2 id="sec-12">12. Feature Workflows</h2>
+
+<h3>12.1 Booking lifecycle</h3>
+
+<figure>
+  <img src="../diagrams/05_booking_lifecycle.png" alt="Booking state machine">
+  <figcaption>Figure 5 — The booking state machine. Only PENDING/APPROVED/ACTIVE occupy the
+  calendar; every arrow writes a <code>booking_status_history</code> row.</figcaption>
+</figure>
+
+<table class="compact">
+  <thead><tr><th style="width:16%">State</th><th style="width:30%">Entered when</th><th style="width:30%">Next states</th><th>Side effects</th></tr></thead>
+  <tbody>
+    <tr><td><strong>PENDING</strong></td><td>Renter confirms the server quote</td><td>APPROVED · REJECTED · CANCELLED</td><td>Price snapshot + history row; calendar now blocked</td></tr>
+    <tr><td><strong>APPROVED</strong></td><td>Owner approves (calendar re-checked)</td><td>ACTIVE · CANCELLED</td><td>Checkout unlocks for the renter</td></tr>
+    <tr><td><strong>REJECTED</strong></td><td>Owner rejects (reason required)</td><td>— (terminal)</td><td>Calendar freed; history row with reason</td></tr>
+    <tr><td><strong>ACTIVE</strong></td><td>Renter paid (verified SUCCESS) + owner handed over</td><td>COMPLETED</td><td>RENTAL + DEPOSIT payments recorded</td></tr>
+    <tr><td><strong>COMPLETED</strong></td><td>Product returned</td><td>— (terminal)</td><td>Deposit refund queued; review unlocked</td></tr>
+    <tr><td><strong>CANCELLED</strong></td><td>Renter/owner/admin cancels a PENDING/APPROVED booking</td><td>— (terminal)</td><td>Full refund queued; calendar freed</td></tr>
+  </tbody>
+</table>
+
+<h4>Who can do what</h4>
+<ul>
+  <li><strong>Cancel</strong> — renter (before completion), owner, or admin;
+      a reason is stored in <code>cancel_reason</code>.</li>
+  <li><strong>Approve / reject</strong> — only the product's owner; reject
+      requires a reason. Approve re-runs the availability check so a stale page
+      can't approve an impossible booking.</li>
+  <li><strong>Activate / complete</strong> — owner (hand-over and return);
+      completion requires the product to have been paid for.</li>
+</ul>
+
+<h3>12.2 Payment &amp; refund flow</h3>
+
+<figure>
+  <img src="../diagrams/06_payment.png" alt="Payment sequence">
+  <figcaption>Figure 6 — Charge verification and the refund path. The browser never decides
+  whether money succeeded.</figcaption>
+</figure>
+
+<ol>
+  <li><strong>Checkout</strong> (<code>GET /payments/&lt;ref&gt;</code>) shows
+      the amount due = rental + additional charges + deposit, plus existing
+      payment rows.</li>
+  <li><strong>Charge</strong> (<code>POST …/pay</code>) calls
+      <code>payment_service.charge_booking()</code>:
+      <ul>
+        <li>get-or-create PENDING rows for RENTAL and DEPOSIT (UNIQUE
+            <code>(booking_id, payment_type)</code> blocks a second charge),</li>
+        <li>call the simulated gateway (HMAC-signed response),</li>
+        <li><strong>verify signature + amount server-side</strong> — mismatch
+            ⇒ <code>PaymentError</code>, nothing recorded,</li>
+        <li>decline (<code>…0000</code>) ⇒ rows FAILED;
+            success (<code>…4242</code>) ⇒ rows SUCCESS + <code>paid_at</code>,
+            same transaction.</li>
+      </ul>
+  </li>
+  <li><strong>Refunds</strong> — cancellation queues a full refund, completion
+      queues a deposit-only refund. Each is a <code>refunds</code> row in
+      REQUESTED state; the admin processes or rejects it; the payment row turns
+      REFUNDED only when processed refunds cover its full amount.</li>
+</ol>
+
+<div class="warn">
+  <span class="lbl">Simulated gateway — honest statement</span>
+  <p>There is <strong>no real payment provider</strong> in this project.
+  <code>gateway_charge()</code> mimics one: test card
+  <code>4242…4242</code> succeeds, <code>4000…0000</code> declines, and the
+  signed response + verification gate + DB constraints around it are the exact
+  code a real Stripe/PayPal integration would reuse. Only the transport would
+  change.</p>
+</div>
+
+<h3>12.3 Review &amp; wishlist rules</h3>
+<ul>
+  <li><strong>Who may review:</strong> the renter of a <em>own</em> booking in
+      COMPLETED state — that is what makes the “verified rental” badge
+      honest.</li>
+  <li><strong>One per booking:</strong> DB UNIQUE <code>(booking_id,
+      reviewer_id)</code>; rating 1–5 enforced three ways (form, service, CHECK).</li>
+  <li><strong>Deletion:</strong> the author may delete their own review; an
+      admin may delete any.</li>
+  <li><strong>Wishlist</strong> is an idempotent toggle — double-clicking just
+      flips the row; UNIQUE <code>(user_id, product_id)</code> is the final
+      guard; hidden/rejected products are filtered out of the wishlist page.</li>
+</ul>

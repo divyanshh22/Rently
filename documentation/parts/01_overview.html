@@ -1,0 +1,153 @@
+<!-- ==================== 1. PROJECT OVERVIEW ==================== -->
+<h2 id="sec-1">1. Project Overview</h2>
+
+<p class="lead">
+Rently is a full-stack <strong>peer-to-peer product rental marketplace</strong>:
+people list their belongings (cameras, laptops, furniture, tools…), other
+people rent them for a fixed number of days, and money moves through a
+verified payment flow with refunds. The entire application is a server-rendered
+Flask web application — no separate frontend framework, no JSON API layer —
+built to production standards with role-based access control, an audit trail
+and a 213-test automated suite.
+</p>
+
+<div class="plain">
+  <span class="lbl">In simple words</span>
+  <p>Think of it as “Airbnb for things”. Three kinds of people use it:
+  <strong>customers</strong> who rent, <strong>sellers</strong> who list items,
+  and an <strong>admin</strong> who approves listings and processes refunds.
+  Every important action — booking, payment, cancellation — is validated on the
+  server and written to a database with a complete history.</p>
+</div>
+
+<h3>What the application does, end to end</h3>
+<ol>
+  <li>A seller registers, creates a product listing with prices and photos, and
+      the listing enters <strong>PENDING</strong> moderation.</li>
+  <li>An admin approves the listing; it becomes publicly visible in the browse
+      page (search, filters, sorting, pagination).</li>
+  <li>A customer picks rental dates → the <strong>server</strong> recomputes the
+      price and availability → a <strong>PENDING</strong> booking is created with
+      a unique reference like <code>RNT-8F3K2M9X</code>.</li>
+  <li>The owner approves or rejects the request (reject requires a reason).</li>
+  <li>After approval the renter pays; the simulated gateway response is
+      <strong>verified server-side</strong> (HMAC signature + amount) before any
+      payment row turns SUCCESS.</li>
+  <li>Owner hands the product over (<strong>ACTIVE</strong>) → returns it
+      (<strong>COMPLETED</strong>) → the security deposit refund is queued.</li>
+  <li>Every status change is written to <code>booking_status_history</code>, and
+      the renter can leave a verified review after completion.</li>
+</ol>
+
+<h3>Project facts (verified against the source)</h3>
+<table class="compact">
+  <thead><tr><th style="width:34%">Fact</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td>Application blueprints</td><td>8 — <span class="mono">main, auth, products, bookings, customer, seller, admin, payments</span></td></tr>
+    <tr><td>HTTP routes</td><td>38 application routes (+ Flask's static route)</td></tr>
+    <tr><td>Database tables</td><td>14 (single initial migration <span class="mono">f3a12f16b59e</span>)</td></tr>
+    <tr><td>Service modules</td><td>9 — auth, availability, booking, payment, pricing, product, report, review, wishlist</td></tr>
+    <tr><td>Jinja2 templates</td><td>25 (plus 1 macro file)</td></tr>
+    <tr><td>Automated tests</td><td>213 passing · 90 % statement coverage · 8 test files</td></tr>
+    <tr><td>CI pipeline</td><td>GitHub Actions — compile → pytest → template/asset smoke test → deploy hook</td></tr>
+    <tr><td>Environments</td><td>Development (MySQL) · Testing (in-memory SQLite) · Production (Render + PostgreSQL)</td></tr>
+    <tr><td>Demo seed data</td><td>8 categories · 5 users · 16 products · 6 reviews</td></tr>
+  </tbody>
+</table>
+
+<!-- ==================== 2. PROBLEM & OBJECTIVES ==================== -->
+<h2 id="sec-2">2. Problem Statement and Objectives</h2>
+
+<h3>Problem statement</h3>
+<p>
+Expensive, infrequently-used items sit idle while people who need them for a
+few days buy or go without. Classified ads and spreadsheets cannot solve the
+hard parts of renting: <strong>who is trustworthy, which dates are free, what
+does it cost, and what happens to the money</strong>. A rental marketplace must
+guarantee that a product is never double-booked, prices are never
+client-controlled, payments are verified, and every party can see an
+unambiguous history of what happened.
+</p>
+
+<h3>Objectives</h3>
+<table class="compact">
+  <thead><tr><th style="width:38%">Objective</th><th>How it is achieved in this codebase</th></tr></thead>
+  <tbody>
+    <tr><td>Prevent double-booking</td><td>Three layered defenses: overlap query over blocking statuses, <code>SELECT … FOR UPDATE</code> row lock inside one transaction, and a DB <code>CHECK (end_date &gt;= start_date)</code> (see §13.2)</td></tr>
+    <tr><td>Never trust the browser</td><td>Server-side Flask-WTF validation, server-recomputed quotes, HMAC-verified gateway responses, hidden form fields re-checked in services</td></tr>
+    <tr><td>Secure money handling</td><td>Decimal arithmetic (never float), price snapshots on bookings, UNIQUE constraints preventing double charges, refund rows committed in the same transaction as status changes</td></tr>
+    <tr><td>Role-based access control</td><td>Three roles (ADMIN / SELLER / CUSTOMER), <code>@roles_required</code> decorator, ownership checks in the service layer, 403/404 without information leakage</td></tr>
+    <tr><td>Auditable lifecycle</td><td>Every booking transition appends a <code>booking_status_history</code> row (who, when, from → to, why)</td></tr>
+    <tr><td>Production-grade hygiene</td><td>Security headers, cookie hardening, login rate limiting, hashed single-use reset tokens, environment-driven secrets, CI-enforced test suite</td></tr>
+    <tr><td>Deployable with zero manual steps</td><td><code>render.yaml</code> blueprint: migrations → seed → gunicorn, wired to a managed PostgreSQL instance</td></tr>
+  </tbody>
+</table>
+
+<!-- ==================== 3. FEATURES ==================== -->
+<h2 id="sec-3">3. Features and Functionalities</h2>
+
+<table>
+  <thead><tr><th style="width:20%">Area</th><th style="width:40%">Features</th><th>Key source files</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Authentication</strong></td>
+      <td>Register as customer/seller, login by e-mail <em>or</em> username, remember-me, logout, profile edit, change password, forgot/reset password (hashed, single-use, 30-minute tokens), per-identifier brute-force rate limit (10 fails / 900 s → HTTP 429)</td>
+      <td class="mono">app/auth/routes.py<br>app/auth/forms.py<br>app/services/auth_service.py</td>
+    </tr>
+    <tr>
+      <td><strong>Browse &amp; discovery</strong></td>
+      <td>Homepage stats + popular/recent grids, listing page with search, category, city, price range, “available today” filter, 4 sort orders, pagination (12/page), availability badges, view counter</td>
+      <td class="mono">app/products/routes.py<br>app/services/product_service.py</td>
+    </tr>
+    <tr>
+      <td><strong>Product detail</strong></td>
+      <td>Gallery with primary image, live JS price calculator (mirrors server algorithm), owner card, reviews list with average rating, wishlist heart, “rented by you” review prompt</td>
+      <td class="mono">app/templates/products/detail.html<br>app/static/js/product-detail.js</td>
+    </tr>
+    <tr>
+      <td><strong>Seller management</strong></td>
+      <td>Dashboard (earnings, occupancy, per-product stats), product CRUD with price-rule validation, gallery upload (max 8 images, Pillow-validated), set/replace cover image, incoming booking queue with per-status counters, approve/reject/activate/complete actions</td>
+      <td class="mono">app/seller/routes.py<br>app/services/report_service.py</td>
+    </tr>
+    <tr>
+      <td><strong>Booking flow</strong></td>
+      <td>Two-step create (server quote → confirm), state machine PENDING → APPROVED/REJECTED → ACTIVE → COMPLETED (+ CANCELLED), cancel by renter/owner/admin, reasons for reject/cancel, full audit history</td>
+      <td class="mono">app/bookings/routes.py<br>app/services/booking_service.py</td>
+    </tr>
+    <tr>
+      <td><strong>Payments &amp; refunds</strong></td>
+      <td>Checkout page, RENTAL + DEPOSIT split payments, signed gateway response verification, decline handling, double-charge protection, admin refund queue (process/reject), receipt view for owner/admin read-only</td>
+      <td class="mono">app/payments/routes.py<br>app/services/payment_service.py</td>
+    </tr>
+    <tr>
+      <td><strong>Reviews &amp; wishlist</strong></td>
+      <td>Verified-rental reviews only (own COMPLETED booking, one per booking, rating 1–5), delete own review (admin: any), idempotent wishlist toggle, wishlist page filtering hidden listings</td>
+      <td class="mono">app/services/review_service.py<br>app/services/wishlist_service.py</td>
+    </tr>
+    <tr>
+      <td><strong>Admin console</strong></td>
+      <td>Platform dashboard (users, GMV, net revenue, refund queue), product moderation approve/reject (reject blocked while blocking bookings exist), refund processing</td>
+      <td class="mono">app/admin/routes.py</td>
+    </tr>
+    <tr>
+      <td><strong>Customer dashboard</strong></td>
+      <td>Bookings by status, money spent vs refunded, wishlist size, recent bookings, wishlist page</td>
+      <td class="mono">app/customer/routes.py</td>
+    </tr>
+    <tr>
+      <td><strong>Platform plumbing</strong></td>
+      <td>Flask CLI <code>flask seed</code> (idempotent, <code>SEED_DEMO_USERS=0</code> opt-out), 403/404/500 error pages with rollback, security headers on every response, INR currency filter with Indian digit grouping</td>
+      <td class="mono">app/commands.py<br>app/__init__.py<br>app/utils/currency.py</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  <span class="lbl">Honest scope note</span>
+  <p>The <code>complaints</code> table and <code>Complaint</code> model exist in
+  the schema, but <strong>no routes or templates expose them yet</strong> — the
+  feature is designed, not implemented. Likewise the
+  <code>verified_required</code> decorator is defined but not currently applied
+  to any view. Everything documented in this PDF as “working” has a route and
+  tests behind it; anything else is explicitly flagged.</p>
+</div>

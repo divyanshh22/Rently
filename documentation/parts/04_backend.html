@@ -1,0 +1,254 @@
+<!-- ==================== 8. BACKEND SOURCE WALKTHROUGH ==================== -->
+<h2 id="sec-8">8. Backend Source Code Walkthrough</h2>
+
+<p>This section walks through the most important files with real code from the
+repository. Read it as a guided tour: application factory → extensions →
+models → services → routes.</p>
+
+<h3>8.1 Application factory — <span class="mono">app/__init__.py</span></h3>
+<p>Every environment (dev, test, prod) gets its own fresh app object. This is
+what makes isolated testing possible: pytest calls
+<code>create_app("testing")</code> and gets a brand-new app with an in-memory
+database.</p>
+
+:::code path=app/__init__.py lang=python
+def create_app(config_name: str | None = None) -> Flask:
+    app = Flask(__name__)
+    app.config.from_object(get_config(config_name))
+    app.jinja_env.filters["inr"] = format_inr
+
+    # Create upload folders (uploads/products, uploads/avatars, ...)
+    config_cls = get_config(config_name)
+    if hasattr(config_cls, "init_app"):
+        config_cls.init_app(app)
+
+    _init_extensions(app)
+    _register_blueprints(app)
+    _register_error_handlers(app)
+    _register_security_headers(app)
+    _register_shell_context(app)
+
+    from app.commands import register_commands
+
+    register_commands(app)
+
+    return app
+:::
+
+<p>Four private helpers keep the factory readable: extensions are initialised
+with the app, then the 8 blueprints, then error handlers (403/404/500 with
+rollback), then <strong>security headers</strong> applied to every response —
+including error pages.</p>
+
+<h3>8.2 Extensions pattern — <span class="mono">app/extensions.py</span></h3>
+
+:::code path=app/extensions.py lang=python
+db = SQLAlchemy()
+migrate = Migrate()
+csrf = CSRFProtect()
+login_manager = LoginManager()
+
+# Flask-Login settings: where to send anonymous users, and the flash
+# category used when access is denied.
+login_manager.login_view = "auth.login"
+login_manager.login_message_category = "error"
+login_manager.session_protection = "strong"
+:::
+
+<p><strong>Why create extensions without an app?</strong> If <code>db =
+SQLAlchemy()</code> lived inside <code>create_app()</code>, then services and
+models would need the app object just to import <code>db</code> — a circular
+import. Creating them “bare” and calling <code>init_app(app)</code> later is
+the standard Flask <em>extensions pattern</em>.</p>
+
+<h3>8.3 A model with money + history — <span class="mono">app/models/booking.py</span></h3>
+
+:::code path=app/models/booking.py lang=python
+class RentalBooking(TimestampMixin, db.Model):
+    __tablename__ = "rental_bookings"
+
+    # --- status values (single source of truth for the booking lifecycle) ---
+    PENDING = "PENDING"        # renter submitted, waiting for owner
+    APPROVED = "APPROVED"      # owner accepted, awaiting payment/start
+    REJECTED = "REJECTED"      # owner declined
+    ACTIVE = "ACTIVE"          # rental in progress
+    COMPLETED = "COMPLETED"    # product returned
+    CANCELLED = "CANCELLED"    # cancelled by renter or owner before completion
+
+    ALL_STATUSES = (PENDING, APPROVED, REJECTED, ACTIVE, COMPLETED, CANCELLED)
+:::
+
+<p>The status constants live on the model so there is <strong>one source of
+truth</strong>: services, templates and tests all reference
+<code>RentalBooking.APPROVED</code> instead of a string literal that could
+drift. The DB adds <code>CHECK (end_date &gt;= start_date)</code> and an
+overlap-supporting index as backstops.</p>
+
+<h3>8.4 The booking state machine — <span class="mono">app/services/booking_service.py</span></h3>
+<p>The core rule of the whole marketplace: <em>which status may move to which
+next status</em>. It is declared as data, not scattered <code>if</code>s.</p>
+
+:::code path=app/services/booking_service.py lang=python
+# (from_statuses) -> allowed next statuses.
+TRANSITIONS: dict[str, set[str]] = {
+    RentalBooking.PENDING:   {RentalBooking.APPROVED, RentalBooking.REJECTED,
+                              RentalBooking.CANCELLED},
+    RentalBooking.APPROVED:  {RentalBooking.ACTIVE, RentalBooking.CANCELLED},
+    RentalBooking.ACTIVE:    {RentalBooking.COMPLETED},
+    RentalBooking.REJECTED:  set(),
+    RentalBooking.COMPLETED: set(),
+    RentalBooking.CANCELLED: set(),
+}
+
+def can_transition(old: str, new: str) -> bool:
+    """True when `new` is a legal next status after `old`."""
+    return new in TRANSITIONS.get(old, set())
+:::
+
+<p>Every status change also appends a <code>booking_status_history</code> row
+(who, when, from → to, note) inside the <em>same transaction</em> as the
+status update — the audit trail can never disagree with the booking.</p>
+
+<h4>Double-booking prevention (3 defenses)</h4>
+<ol>
+  <li><strong>Overlap query</strong> against blocking statuses
+      (<code>PENDING / APPROVED / ACTIVE</code>) using the half-open interval
+      rule <code>existing.start &lt;= new.end AND existing.end &gt;= new.start</code>.</li>
+  <li><strong><code>SELECT … FOR UPDATE</code></strong> on the product row
+      inside one transaction — serialises concurrent requests for the same
+      product on MySQL (a no-op on SQLite tests, where the single-writer lock
+      already serialises everything).</li>
+  <li><strong>DB CHECK</strong> <code>end_date &gt;= start_date</code> as the
+      last line of defense.</li>
+</ol>
+
+<h3>8.5 Pure pricing math — <span class="mono">app/services/pricing_service.py</span></h3>
+<p>Pricing has <em>no database and no Flask imports</em> — just dates and
+Decimal money, which is why it can be unit-tested exhaustively.</p>
+
+:::code path=app/services/pricing_service.py lang=python
+def rental_days(start: date, end: date) -> int:
+    """Inclusive day count: Jan 1 -> Jan 1 is a 1-day rental."""
+    return (end - start).days + 1
+
+# Algorithm (mirrored by the JS calculator on the product page):
+#   duration  -> full months -> full weeks -> remaining days
+#   rental    = months*monthly + weeks*weekly + days*daily
+#   total     = rental + additional charges + refundable deposit
+#
+# A missing weekly/monthly rate simply skips that tier, which is exactly
+# the same as charging daily*7 / daily*30 (i.e. no discount) — so the
+# total never changes depending on which optional rates exist.
+:::
+
+<div class="plain">
+  <span class="lbl">Key idea — one algorithm, two implementations</span>
+  <p>The browser's live calculator in <span class="mono">product-detail.js</span>
+  mirrors this algorithm for instant feedback, but the <strong>server always
+  recomputes</strong> at quote and confirmation time. The client's number is a
+  preview; the money that gets charged is the server's.</p>
+</div>
+
+<h3>8.6 Payments with server-side verification — <span class="mono">app/services/payment_service.py</span></h3>
+
+:::code path=app/services/payment_service.py lang=python
+# Rules enforced here:
+#   1. A payment is SUCCESS **only after server-side verification** of the
+#      gateway response (signature + amount). The browser never decides.
+#   2. `transaction_ref` is UNIQUE and (booking_id, payment_type) is UNIQUE —
+#      double-charging the same booking is rejected by the database itself.
+#   3. Refunds are rows with their own lifecycle (REQUESTED -> PROCESSED /
+#      REJECTED); a payment only becomes REFUNDED once processed refunds
+#      cover its full amount.
+#
+# Money model: one checkout authorization is recorded as up to TWO payment
+# rows — RENTAL (rental price + extra charges) and DEPOSIT (refundable
+# security deposit) — so each part can be refunded independently later.
+:::
+
+<p>Because there is no external payment provider in this local-only stack,
+<code>gateway_charge()</code> stands in for Stripe/PayPal: it returns a
+<em>signed</em> response (HMAC-SHA256 over ref + amount + status) and
+<code>charge_booking()</code> verifies signature and amount before any row is
+marked SUCCESS. Swapping in a real gateway means replacing one function —
+everything around it (verification gate, DB constraints, refund lifecycle)
+stays.</p>
+
+<h3>8.7 Thin routes — <span class="mono">app/bookings/routes.py</span></h3>
+
+:::code path=app/bookings/routes.py lang=python
+# Two-step creation is deliberate:
+#   1. GET  /bookings/quote      — server recomputes the price + availability
+#   2. POST /bookings/           — creates the PENDING booking from that quote
+# The browser's calculator is only a preview; money is decided here.
+:::
+
+:::code path=app/bookings/routes.py lang=python
+@bp.route("/quote")
+@login_required
+def quote():
+    """Server-side price + availability check for the chosen dates."""
+    # ... parses product slug + dates, runs pricing_service and
+    # availability_service, renders bookings/quote.html with the result
+:::
+
+<p>Notice what is <em>absent</em>: no pricing formulas, no status logic, no
+SQL. The route parses input, calls services, renders output. If a rule needs
+changing, it changes in one service file with its tests.</p>
+
+<h3>8.8 Authorization decorator — <span class="mono">app/utils/decorators.py</span></h3>
+
+:::code path=app/utils/decorators.py lang=python
+def roles_required(*allowed_roles: str):
+    """Allow access only to users whose role is in *allowed_roles*."""
+
+    def decorator(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            if not current_user.is_authenticated:
+                flash("Please log in to access that page.", "error")
+                return redirect(url_for("auth.login", next=request.path))
+            if not current_user.has_role(*allowed_roles):
+                # Never reveal what the page contains
+                abort(403)
+            return view(*args, **kwargs)
+        return wrapped
+    return decorator
+:::
+
+<p>Used as <code>@roles_required("ADMIN")</code> on every admin route and
+<code>@roles_required(Role.SELLER)</code> on seller routes. Anonymous users are
+sent to login (with <code>?next=</code>), wrong-role users get a clean 403 —
+<strong>never</strong> another user's data and never a hint about what the page
+holds.</p>
+
+<h3>8.9 Safe file uploads — <span class="mono">app/utils/uploads.py</span></h3>
+
+:::code path=app/utils/uploads.py lang=python
+# Rules enforced here (never trust the browser):
+# 1. Extension must be in the allow-list.
+# 2. The file must actually open as an image (Pillow verifies it) —
+#    a .jpg that is really a script/EXE is rejected.
+# 3. Images are re-encoded to JPEG at max 1600px: this strips hidden
+#    metadata (EXIF/GPS) and normalises format/size on disk.
+# 4. Files get a random name — the original name is never used, so
+#    uploaded files can't overwrite app code or other uploads.
+:::
+
+<h3>8.10 Error handling</h3>
+<ul>
+  <li><strong>Domain errors</strong> — <code>BookingError</code>,
+      <code>PaymentError</code>, <code>ReviewError</code>,
+      <code>WishlistError</code> are safe, user-facing exceptions. Routes catch
+      them and <code>flash()</code> the message; they never leak a stack
+      trace.</li>
+  <li><strong>HTTP errors</strong> — 403 (wrong role/ownership), 404 (missing
+      or hidden resource) via <code>abort()</code>; custom templates in
+      <span class="mono">app/templates/errors/</span>.</li>
+  <li><strong>500 handler</strong> — rolls back the SQLAlchemy session so a
+      failed request never leaves a half-written transaction, then renders a
+      friendly page.</li>
+  <li><strong>IntegrityError fallback</strong> — services catch the rare race
+      where a UNIQUE constraint fires between check and insert, roll back, and
+      raise the domain error instead of a 500.</li>
+</ul>

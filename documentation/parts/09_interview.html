@@ -1,0 +1,284 @@
+<!-- ==================== 16. INTERVIEW PREP ==================== -->
+<h2 id="sec-16">16. Technical Interview Preparation</h2>
+
+<p>Everything below is drawn from the actual implementation in this repository.
+Scripts are short and honest — mention the limitation when it naturally fits;
+interviewers value accuracy over inflation.</p>
+
+<h3>16.1 The 30-second pitch</h3>
+<div class="script">
+  <span class="tag">30 seconds</span>
+  “I built <strong>Rently</strong>, a peer-to-peer product rental marketplace —
+  think Airbnb for things — in Python and Flask. Sellers list items, customers
+  rent them by the day, and money moves through a verified payment flow with
+  refunds. It's a layered server-rendered app: 8 blueprints, a dedicated
+  service layer for all business rules, and 14 database tables with real
+  constraints. The booking engine prevents double-booking with three layered
+  defenses — an overlap query, row locks, and a DB check — and every status
+  change is written to an audit trail. It ships with 213 automated tests at
+  90 % coverage, a GitHub Actions pipeline, and deploys to Render with
+  PostgreSQL via a blueprint file.”
+</div>
+
+<h3>16.2 The 2-minute version</h3>
+<div class="script">
+  <span class="tag">2 minutes</span>
+  <p><strong>Problem (20 s):</strong> Renting things out privately is
+  risky — double bookings, untrustworthy prices, opaque money handling. Rently
+  solves those three problems end to end.</p>
+  <p><strong>Architecture (30 s):</strong> It's a layered Flask monolith with
+  an application factory. Routes are deliberately thin: they parse input, run a
+  Flask-WTF form, call one service function, and render. All business rules —
+  pricing, availability, the booking state machine, payments, permissions —
+  live in 9 service modules with their own tests. The data layer is SQLAlchemy
+  with a single Alembic migration for 14 tables; money is <code>Decimal</code>
+  with price snapshots so history never changes when a seller edits a
+  price.</p>
+  <p><strong>Hardest part (40 s):</strong> Double-booking prevention. I use
+  three defenses: an overlap query over the blocking statuses
+  (PENDING/APPROVED/ACTIVE), <code>SELECT … FOR UPDATE</code> so concurrent
+  requests for the same product serialise on MySQL, and a DB CHECK as the last
+  line. The second hard part was payments: even with a simulated gateway I made
+  the browser powerless — the response is HMAC-signed, and the server verifies
+  signature and amount before any row turns SUCCESS; UNIQUE constraints reject
+  double charges at the database level.</p>
+  <p><strong>Quality (20 s):</strong> 213 tests across 8 files at 90 %
+  coverage, running in CI on every push — including a template compilation
+  smoke test. A full security/business-logic audit found 13 issues; each fix
+  shipped with a regression test first. Overall audit grade: A (8.8/10).</p>
+  <p><strong>Deployment (10 s):</strong> GitHub Actions → Render blueprint:
+  migrations, idempotent seed, gunicorn, managed PostgreSQL with
+  <code>DATABASE_URL</code> never touching Git.</p>
+</div>
+
+<h3>16.3 Likely architecture questions</h3>
+
+<div class="qa">
+  <div class="q">Q1. Why a service layer instead of writing logic in routes?</div>
+  <div class="a"><p>Three reasons: <strong>(1)</strong> testability — pricing
+  and the booking state machine can be tested without HTTP;
+  <strong>(2)</strong> one home for each rule, so route and future API can't
+  diverge; <strong>(3)</strong> routes stay readable — a reviewer sees
+  <em>what</em> happens, not <em>how</em>. It also keeps transactions in one
+  place: status change + history row commit together.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q2. How exactly do you prevent double-booking?</div>
+  <div class="a"><p>Layered: first an <strong>overlap query</strong> over
+  blocking statuses using <code>existing.start &lt;= new.end AND existing.end
+  &gt;= new.start</code>; second, <strong><code>FOR UPDATE</code></strong> on
+  the product row inside the same transaction so two concurrent requests can't
+  both pass the check on MySQL; third a <strong>DB CHECK</strong>
+  (<code>end_date &gt;= start_date</code>). Availability also accounts for
+  seller-blocked dates, and only blocking statuses occupy the calendar —
+  rejected/cancelled/completed bookings free it again.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q3. How is money handled safely?</div>
+  <div class="a"><p><code>NUMERIC(12,2)</code> columns and Python
+  <code>Decimal</code> with <code>ROUND_HALF_UP</code> — floats never touch
+  amounts. Bookings store <strong>price snapshots</strong> so later price
+  edits can't rewrite history. Payments are split into RENTAL and DEPOSIT rows
+  with <code>UNIQUE(booking_id, payment_type)</code>, so the database itself
+  rejects a double charge. A payment is SUCCESS only after server-side
+  verification of the signed gateway response (signature + amount
+  match).</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q4. How does authentication and session management work?</div>
+  <div class="a"><p>Flask-Login with server sessions: login by e-mail or
+  username, scrypt/pbkdf2 salted password hashes, optional remember-me cookie
+  (Secure + HttpOnly in production), <code>session_protection="strong"</code>.
+  Password resets use single-use tokens with a 30-minute TTL stored only as a
+  SHA-256 hash. Login is rate-limited (10 failures / 900 s per identifier →
+  429) with vague errors to prevent account enumeration, and
+  <code>next=</code> redirects are validated to local paths only.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q5. How do you enforce authorization?</div>
+  <div class="a"><p>Three roles (ADMIN/SELLER/CUSTOMER) in a
+  <code>roles</code> table. Routes carry <code>@login_required</code> +
+  <code>@roles_required(...)</code> — wrong role gets a clean 403 that reveals
+  nothing. Then the <strong>service layer re-checks ownership</strong>
+  (<code>owned_product_or_none</code>, <code>get_booking(reference, user)</code>)
+  so editing an id in the URL never exposes someone else's data. 15 RBAC tests
+  assert the full role × endpoint matrix.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q6. Why the application factory pattern?</div>
+  <div class="a"><p><code>create_app(config_name)</code> builds a fresh app
+  per configuration — pytest gets an isolated instance with in-memory SQLite
+  instead of hitting my dev MySQL, and dev/prod differ only by config class.
+  It also avoids circular imports: extensions are created bare in
+  <code>extensions.py</code> and initialised inside the factory.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q7. How would you add a JSON API for a mobile client?</div>
+  <div class="a"><p>The service layer already contains every rule, so new API
+  blueprints would just serialize: call the same <code>booking_service</code> /
+  <code>payment_service</code> functions and return JSON instead of templates.
+  I'd add token auth (or reuse sessions), keep CSRF only for browser forms, and
+  version under <code>/api/v1</code>. Because routes contain no business logic,
+  this is additive — no existing behaviour changes.</p></div>
+</div>
+
+<h3>16.4 Decision &amp; trade-off questions</h3>
+
+<div class="qa">
+  <div class="q">Q8. Server-rendered HTML vs React SPA — why?</div>
+  <div class="a"><p>For a marketplace where security and correctness dominate,
+  server rendering gives the strongest defaults: CSRF protection, session
+  auth, and one deployment with no build pipeline. Bootstrap delivered a
+  responsive UI quickly. The trade-off — full page loads, less client
+  interactivity — was acceptable; the one place needing snappiness (live price
+  preview) got 150 lines of vanilla JS that merely mirrors the server
+  algorithm.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q9. Why is the booking flow two-step (quote → confirm)?</div>
+  <div class="a"><p>So the server owns the money. Step one recomputes price
+  and availability from the chosen dates; step two recomputes again and creates
+  the PENDING booking from <em>that</em> quote. The browser's calculator is
+  explicitly a preview — if client and server disagree, the server's number
+  wins. It also gives a natural place to show the user exactly what they're
+  agreeing to.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q10. Why keep a status-history table instead of just a status column?</div>
+  <div class="a"><p>Auditability: who changed what, when, from which status to
+  which, and why (reject/cancel reasons). It's written in the same transaction
+  as the status update, so the trail can't disagree with reality. It also powers
+  the booking-detail timeline UI and future dispute handling.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q11. MySQL locally but PostgreSQL in production — isn't that risky?</div>
+  <div class="a"><p>It's a deliberate mirror of the target environment, and the
+  risk is contained: models use portable column types and constructs, the full
+  213-test suite runs on SQLite (a third engine), and
+  <code>_production_uri()</code> normalises driver schemes so boot never fails
+  on a URI mismatch. The honest caveat: some MySQL-specific behaviour (like
+  <code>FOR UPDATE</code> semantics) differs from SQLite in tests — which is
+  why the lock is documented as a MySQL-side defence.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q12. How do you handle errors?</div>
+  <div class="a"><p>Domain errors (<code>BookingError</code>,
+  <code>PaymentError</code>, <code>ReviewError</code>, <code>WishlistError</code>)
+  are safe to show: routes catch them and flash a message — no stack traces.
+  HTTP errors use <code>abort(403/404)</code> with styled templates. The 500
+  handler rolls back the SQLAlchemy session so a failed request never leaves a
+  half-written transaction. Unexpected <code>IntegrityError</code>s (a race
+  hitting a UNIQUE constraint between check and insert) are caught, rolled back,
+  and converted to the domain error.</p></div>
+</div>
+
+<h3>16.5 Testing &amp; quality questions</h3>
+
+<div class="qa">
+  <div class="q">Q13. What does your test suite cover, and how is it structured?</div>
+  <div class="a"><p>213 tests in 8 files at 90 % coverage: auth (39),
+  bookings (39), products (31), forms/boundaries (27), pricing/availability
+  (24), payments (21), security (17), RBAC (15). Each test gets a fresh app
+  with in-memory SQLite; a custom test client resets Flask-Login's cached user
+  per request so logging in as different users mid-test works. CI runs
+  compileall → pytest → a template-compilation smoke test on every push/PR.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q14. Tell me about a bug you found and fixed.</div>
+  <div class="a"><p>The Phase-8 audit found 13 issues across security and
+  business logic — for example, an open-redirect that accepted backslashes and
+  protocol-relative URLs (<code>//evil.com</code>), and a mixed month/week/day
+  quote calculation that was off. Each fix followed the same discipline:
+  write a failing regression test, fix, re-run the full suite, record it in
+  <code>audit_report.md</code> with evidence. Final grade: A (8.8/10), 213/213
+  passing.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q15. How would you test for concurrency / race conditions?</div>
+  <div class="a"><p>The overlap + <code>FOR UPDATE</code> + CHECK design means
+  correctness doesn't rely on tests alone. For explicit coverage I'd run two
+  threads (or two gunicorn workers) hitting the same booking POST
+  simultaneously and assert exactly one PENDING row exists and the other
+  request gets a safe domain error. The UNIQUE <code>(booking_id,
+  payment_type)</code> constraint is tested directly by attempting a second
+  charge.</p></div>
+</div>
+
+<div class="qa">
+  <div class="q">Q16. What would you do next with more time?</div>
+  <div class="a"><p>In priority order: <strong>(1)</strong> persistent uploads
+  (S3 or Render disk) because the free tier loses <code>uploads/</code> on
+  redeploy; <strong>(2)</strong> move the rate limiter out of process memory;
+  <strong>(3)</strong> real e-mail (SMTP) — the <code>send_mail()</code>
+  boundary is already isolated; <strong>(4)</strong> build the complaints UI
+  the schema already supports; <strong>(5)</strong> a JSON API layer reusing
+  the service functions; <strong>(6)</strong> load testing before claiming any
+  performance number.</p></div>
+</div>
+
+<h3>16.6 Rapid-fire revision (1–2 line answers)</h3>
+<table class="compact">
+  <thead><tr><th style="width:44%">Question</th><th>Answer from this codebase</th></tr></thead>
+  <tbody>
+    <tr><td>How are passwords stored?</td><td>Werkzeug scrypt/pbkdf2 salted hashes — never plaintext</td></tr>
+    <tr><td>Where does CSRF protection live?</td><td><code>CSRFProtect</code> global extension; every POST form is token-checked</td></tr>
+    <tr><td>What's the booking reference format?</td><td><code>RNT-</code> + 8 random chars, UNIQUE — URLs aren't guessable</td></tr>
+    <tr><td>Which statuses block the calendar?</td><td>PENDING, APPROVED, ACTIVE only</td></tr>
+    <tr><td>How many payment rows per checkout?</td><td>Up to two: RENTAL and DEPOSIT, independently refundable</td></tr>
+    <tr><td>How is the price computed?</td><td>Full months → full weeks → remaining days, each at its rate, Decimal throughout</td></tr>
+    <tr><td>Who can review a product?</td><td>Only the renter's own COMPLETED booking, once, rating 1–5</td></tr>
+    <tr><td>How are uploads secured?</td><td>Extension allow-list + Pillow really opens it + re-encode ≤1600 px (strips EXIF) + random filename</td></tr>
+    <tr><td>How are reset tokens stored?</td><td>SHA-256 hash, single-use, 30-minute expiry; mail body redacted from logs</td></tr>
+    <tr><td>What runs on Render boot?</td><td><code>flask db upgrade</code> → <code>flask seed</code> → gunicorn 2 workers</td></tr>
+    <tr><td>How does CI gate deploys?</td><td>compileall → 213 pytest tests → template smoke test → deploy hook (main only)</td></tr>
+    <tr><td>What is the biggest honest limitation?</td><td>Simulated payments + console mailer + ephemeral uploads on the free tier</td></tr>
+  </tbody>
+</table>
+
+<!-- ==================== 17. GLOSSARY ==================== -->
+<h2 id="sec-17">17. Glossary</h2>
+
+<table class="compact">
+  <thead><tr><th style="width:26%">Term</th><th>Meaning in this project</th></tr></thead>
+  <tbody>
+    <tr><td>Blueprint</td><td>Flask's way of splitting an app into feature modules (auth, bookings…) with their own routes</td></tr>
+    <tr><td>Application factory</td><td><code>create_app()</code> — builds a fresh app per environment/test</td></tr>
+    <tr><td>Service layer</td><td>Modules holding business rules, separate from HTTP routes</td></tr>
+    <tr><td>CSRF</td><td>Cross-Site Request Forgery — prevented here by per-form tokens (Flask-WTF)</td></tr>
+    <tr><td>RBAC</td><td>Role-Based Access Control — ADMIN / SELLER / CUSTOMER</td></tr>
+    <tr><td>State machine</td><td>The legal status transitions of a booking (Figure 5)</td></tr>
+    <tr><td>Overlap query</td><td>The interval test proving two date ranges share a day — core of double-booking prevention</td></tr>
+    <tr><td><code>FOR UPDATE</code></td><td>Row lock held until commit — serialises concurrent writers on MySQL</td></tr>
+    <tr><td>Price snapshot</td><td>Copying the price onto the booking at creation so later edits don't change history</td></tr>
+    <tr><td>HMAC-SHA256 signature</td><td>Secret-keyed checksum the gateway response must carry before a payment is trusted</td></tr>
+    <tr><td>Idempotent</td><td>Doing it twice has the same effect as once (seed command, wishlist toggle)</td></tr>
+    <tr><td>PRG pattern</td><td>POST → redirect → GET, so refreshing never re-submits a form</td></tr>
+    <tr><td>CHECK constraint</td><td>Database-enforced rule (e.g. <code>end_date &gt;= start_date</code>)</td></tr>
+    <tr><td>UNIQUE constraint</td><td>Database-enforced no-duplicates rule (transaction refs, wishlist pairs)</td></tr>
+    <tr><td>Alembic / Flask-Migrate</td><td>Version-controlled database schema migrations</td></tr>
+    <tr><td>Gunicorn</td><td>Production WSGI server (2 workers on Render)</td></tr>
+    <tr><td>INR filter</td><td>Custom Jinja filter <code>|inr</code> formatting Indian digit grouping (₹1,23,456.00)</td></tr>
+  </tbody>
+</table>
+
+<hr class="section-end">
+<p style="font-size:9pt; color:#5b7ba6; margin-top:4mm;">
+<strong>Document provenance:</strong> every figure, code snippet, table and
+number in this document was extracted from the repository source
+(<span class="mono">github.com/divyanshh22/Rently</span>) and the executed test
+suite (213 passed). No features, metrics or integrations are described that do
+not exist in the code; unimplemented areas are explicitly flagged in §3 and
+§15.
+</p>

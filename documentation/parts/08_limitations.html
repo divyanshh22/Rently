@@ -1,0 +1,57 @@
+<!-- ==================== 15. INTEGRATIONS & LIMITATIONS ==================== -->
+<h2 id="sec-15">15. Integrations, Limitations and Honest Scope</h2>
+
+<p>This section states exactly where the project's boundaries are — useful for
+interviews (interviewers respect honesty) and for future work planning.</p>
+
+<h3>15.1 External integrations (as implemented)</h3>
+<table class="compact">
+  <thead><tr><th style="width:22%">Integration</th><th style="width:34%">Implementation</th><th>Real-world swap</th></tr></thead>
+  <tbody>
+    <tr><td><strong>E-mail</strong></td><td>Console mailer (<span class="mono">app/utils/mailer.py</span>): messages are logged/printed; sensitive bodies withheld unless DEBUG</td><td>Replace the body of <code>send_mail()</code> with SMTP/SendGrid — no caller changes (single function boundary)</td></tr>
+    <tr><td><strong>Payments</strong></td><td>Simulated gateway: HMAC-SHA256-signed responses, test cards (…4242 success / …0000 decline), server-side verification gate</td><td>Replace <code>gateway_charge()</code> with Stripe/PayPal API; verification, constraints and refund lifecycle unchanged</td></tr>
+    <tr><td><strong>Database</strong></td><td>MySQL 8 locally (PyMySQL), PostgreSQL on Render (psycopg), SQLite in tests</td><td>Already three engines — URI normalisation handles legacy schemes</td></tr>
+    <tr><td><strong>CI/CD</strong></td><td>GitHub Actions → Render deploy hook</td><td>—</td></tr>
+    <tr><td><strong>Static assets</strong></td><td>Bootstrap 5.3 + icons from jsDelivr CDN</td><td>Self-host if an offline/strict-CSP environment is needed</td></tr>
+  </tbody>
+</table>
+
+<h3>15.2 Known limitations (deliberate or pending)</h3>
+<table class="compact">
+  <thead><tr><th style="width:30%">Limitation</th><th style="width:38%">Current behaviour</th><th>Path to production-grade</th></tr></thead>
+  <tbody>
+    <tr><td>Console mailer</td><td>Reset links print to the server console instead of being e-mailed</td><td>Implement SMTP in <code>send_mail()</code>; add provider API key as env var</td></tr>
+    <tr><td>Simulated payments</td><td>No real money moves; signed mock gateway only</td><td>Integrate a real PSP webhook + idempotency keys</td></tr>
+    <tr><td>In-memory rate limiter</td><td>Login failures counted per process — resets on restart and is per-worker under gunicorn (2 workers)</td><td>Move counters to the database or a shared store</td></tr>
+    <tr><td>Render free tier</td><td>Ephemeral filesystem: <code>uploads/</code> is lost on redeploy; service sleeps when idle</td><td>Attach a persistent disk or object storage (S3) for images</td></tr>
+    <tr><td>No background jobs</td><td>No Celery/Redis/WebSocket — refunds, seeds and mail all run synchronously in-request</td><td>Add a task queue only when a real workload needs it</td></tr>
+    <tr><td>Demo credentials</td><td>Seed accounts are public (documented) — fine for a demo, unsafe if left on in production</td><td><code>SEED_DEMO_USERS=0</code> already disables them in hardened deploys</td></tr>
+    <tr><td><code>complaints</code> model unused</td><td>Table + <code>Complaint</code> model exist; no routes/templates expose them yet</td><td>Build the reporting UI + admin queue (schema is ready)</td></tr>
+    <tr><td><code>verified_required</code> unused</td><td>Decorator defined in <span class="mono">utils/decorators.py</span> but not applied to any view</td><td>Apply to booking/payment actions if account verification is enforced</td></tr>
+    <tr><td>Single-process assumptions</td><td>Works correctly with gunicorn's 2 workers; anything stateful in-process (rate limiter) is per-worker</td><td>Externalise state as above</td></tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  <span class="lbl">No invented claims</span>
+  <p>This document contains <strong>no</strong> performance numbers, uptime
+  figures, user counts, or “millions of rows” claims — because none were
+  measured. The numbers that <em>are</em> stated (213 tests, 90 % coverage,
+  14 tables, 38 routes, 8 blueprints, 25 templates) were all verified against
+  the source and the executed test suite.</p>
+</div>
+
+<h3>15.3 Key engineering decisions &amp; trade-offs</h3>
+<table class="compact">
+  <thead><tr><th style="width:30%">Decision</th><th style="width:36%">Why</th><th>Trade-off accepted</th></tr></thead>
+  <tbody>
+    <tr><td>Server-rendered HTML, no SPA</td><td>Simplest correct security model (CSRF, sessions, one deployment), fast first paint, no build toolchain</td><td>Less client interactivity; every navigation is a full page load</td></tr>
+    <tr><td>Service layer for all business rules</td><td>Testable without HTTP; routes stay thin; rules have one home</td><td>Slightly more files than “SQL in the route”</td></tr>
+    <tr><td>Two-step booking (quote → confirm)</td><td>The server recomputes price and availability at both steps — the client can never set the amount</td><td>One extra round-trip by design</td></tr>
+    <tr><td>Split RENTAL/DEPOSIT payment rows</td><td>Each part can be refunded independently (deposit after completion, everything after cancellation)</td><td>Two rows per checkout instead of one</td></tr>
+    <tr><td>Status history as a table</td><td>Full audit trail (who/when/from→to/why) queryable and tamper-evident</td><td>One extra write per transition</td></tr>
+    <tr><td>Decimal money everywhere</td><td>Exact arithmetic; no float drift in receipts</td><td>Verbose conversions at boundaries</td></tr>
+    <tr><td>MySQL dev / PostgreSQL prod / SQLite tests</td><td>Matches the deployment reality of each environment</td><td>Must keep SQL portable (portable constructs used throughout)</td></tr>
+    <tr><td>Free-tier Render + manual deploys</td><td>Zero-cost hosting; CI must pass before a human triggers a deploy</td><td>Cold starts; ephemeral uploads (see limitations)</td></tr>
+  </tbody>
+</table>

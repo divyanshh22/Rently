@@ -1,0 +1,74 @@
+<!-- ==================== 7. DATABASE DESIGN ==================== -->
+<h2 id="sec-7">7. Database Design</h2>
+
+<p>The schema has <strong>14 tables</strong> created by a single migration
+(<span class="mono">f3a12f16b59e_initial_schema_14_tables.py</span>). Money is
+always <code>NUMERIC(12,2)</code> (never float), dates that matter have CHECK
+constraints, and every relationship is a real foreign key with an explicit
+<code>ondelete</code> rule.</p>
+
+<figure>
+  <img class="tall" src="../diagrams/04_erd.png" alt="Entity relationship diagram">
+  <figcaption>Figure 3 — Entity–Relationship diagram of all 14 tables (PK = primary key,
+  FK = foreign key, UQ = unique constraint). Generated from the actual SQLAlchemy models.</figcaption>
+</figure>
+
+<h3>Table catalogue</h3>
+<table class="compact">
+  <thead><tr><th style="width:19%">Table</th><th style="width:41%">Key columns</th><th>Constraints &amp; rules</th></tr></thead>
+  <tbody>
+    <tr><td><strong>roles</strong></td><td class="mono">id, name, description</td><td><code>name</code> UQ; rows: ADMIN, SELLER, CUSTOMER</td></tr>
+    <tr><td><strong>users</strong></td><td class="mono">id, role_id→roles, username, email, password_hash, full_name, phone, avatar, is_active, is_verified, last_login</td><td><code>username</code> UQ, <code>email</code> UQ; FK <code>role_id</code>; scrypt hash only</td></tr>
+    <tr><td><strong>password_reset_tokens</strong></td><td class="mono">id, user_id→users, token_hash, expires_at, used_at</td><td><code>token_hash</code> UQ — raw token never stored; TTL 30 min; single-use</td></tr>
+    <tr><td><strong>categories</strong></td><td class="mono">id, name, slug, icon, parent_id→categories, is_active</td><td><code>name</code> UQ, <code>slug</code> UQ + indexed; self-referencing parent for sub-categories</td></tr>
+    <tr><td><strong>products</strong></td><td class="mono">id, seller_id→users, category_id→categories, title, slug, description, location, daily/weekly/monthly_price, security_deposit, min/max_rental_days, is_active, approval_status, views_count</td><td><code>slug</code> UQ; <code>approval_status</code> ∈ PENDING/APPROVED/REJECTED; price CHECKs (weekly &lt; 7×daily, monthly &lt; 4×weekly)</td></tr>
+    <tr><td><strong>product_images</strong></td><td class="mono">id, product_id→products, filename, sort_order, is_primary</td><td><code>sort_order</code> UQ per product; max 8 enforced in service</td></tr>
+    <tr><td><strong>product_blocked_dates</strong></td><td class="mono">id, product_id→products, blocked_date, reason</td><td><code>(product_id, blocked_date)</code> UQ — seller blocked days occupy the calendar</td></tr>
+    <tr><td><strong>rental_bookings</strong></td><td class="mono">id, reference, product_id, renter_id, start_date, end_date, rental_days, daily_rate, rental_price, additional_charges, security_deposit, total_amount, status, cancel_reason</td><td><code>reference</code> UQ (e.g. RNT-8F3K2M9X); <code>CHECK (end_date &gt;= start_date)</code>; status ∈ PENDING/APPROVED/REJECTED/ACTIVE/COMPLETED/CANCELLED; price snapshots; overlap index on (product_id, status, start_date, end_date)</td></tr>
+    <tr><td><strong>booking_status_history</strong></td><td class="mono">id, booking_id→rental_bookings, old_status, new_status, changed_by→users, note, created_at</td><td>Append-only audit trail — one row per transition</td></tr>
+    <tr><td><strong>payments</strong></td><td class="mono">id, booking_id, payer_id, amount, payment_type, method, status, transaction_ref, paid_at</td><td><code>transaction_ref</code> UQ; <code>(booking_id, payment_type)</code> UQ → double charge blocked by DB; type ∈ RENTAL/DEPOSIT; status ∈ PENDING/SUCCESS/FAILED/REFUNDED; FK ondelete RESTRICT</td></tr>
+    <tr><td><strong>refunds</strong></td><td class="mono">id, payment_id→payments, booking_id, amount, status, reason, processed_by→users</td><td>status ∈ REQUESTED/PROCESSED/REJECTED; payment becomes REFUNDED only when processed refunds cover the full amount</td></tr>
+    <tr><td><strong>reviews</strong></td><td class="mono">id, product_id, reviewer_id, booking_id, rating, comment</td><td><code>(booking_id, reviewer_id)</code> UQ → one review per rental; <code>CHECK (rating BETWEEN 1 AND 5)</code></td></tr>
+    <tr><td><strong>wishlist</strong></td><td class="mono">id, user_id, product_id</td><td><code>(user_id, product_id)</code> UQ → no duplicate hearts; CASCADE delete</td></tr>
+    <tr><td><strong>complaints</strong></td><td class="mono">id, reporter_id, booking_id, subject, description, status, admin_note</td><td>status CHECK ∈ OPEN/IN_PROGRESS/RESOLVED/CLOSED — <strong>schema only, no UI yet</strong></td></tr>
+  </tbody>
+</table>
+
+<h3>Design decisions worth knowing</h3>
+<div class="two-col">
+  <div>
+    <h4>Price snapshots on bookings</h4>
+    <p><code>rental_price</code>, <code>daily_rate</code>,
+    <code>security_deposit</code> and <code>total_amount</code> are copied onto
+    the booking at creation time. If a seller later changes the product's
+    price, <em>historical bookings and receipts stay correct</em>.</p>
+
+    <h4>Money is Decimal everywhere</h4>
+    <p>SQLAlchemy <code>Numeric</code> columns + Python <code>Decimal</code>
+    with <code>ROUND_HALF_UP</code> quantisation. Floats never reach the
+    database — <code>0.1 + 0.2</code> rounding bugs cannot corrupt an amount.</p>
+  </div>
+  <div>
+    <h4>UNIQUE as the last line of defense</h4>
+    <p>Business checks in services are convenient, but the database itself
+    rejects duplicates: <code>transaction_ref</code> UQ, <code>(booking_id,
+    payment_type)</code> UQ, <code>(user_id, product_id)</code> wishlist UQ. Even
+    two concurrent requests cannot double-charge.</p>
+
+    <h4>RESTRICT vs CASCADE</h4>
+    <p>Payments/refunds use <code>ondelete=RESTRICT</code> so money history can
+    never be orphaned by a cascade; pure associations (wishlist, images) use
+    <code>CASCADE</code> so deleting a user/product cleans up.</p>
+  </div>
+</div>
+
+<h3>Indexes that matter</h3>
+<table class="compact">
+  <thead><tr><th style="width:44%">Index</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">rental_bookings (product_id, status, start_date, end_date)</td><td>Serves the double-booking overlap query: <code>existing.start &lt;= new.end AND existing.end &gt;= new.start</code> over blocking statuses</td></tr>
+    <tr><td class="mono">payments.booking_id, payments.payer_id</td><td>Checkout/receipt lookups per booking and per user</td></tr>
+    <tr><td class="mono">products.slug, categories.slug</td><td>Every detail page is a slug lookup</td></tr>
+    <tr><td class="mono">*.created_at (TimestampMixin)</td><td>Dashboard “recent activity” and homepage “newest first” sorts</td></tr>
+  </tbody>
+</table>

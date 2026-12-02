@@ -1,0 +1,30 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#e8f0fe", "primaryTextColor": "#0d1b33", "primaryBorderColor": "#2f6fed", "lineColor": "#5b7ba6", "secondaryColor": "#f4f6fa", "tertiaryColor": "#ffffff", "fontFamily": "Segoe UI, Arial", "fontSize": "14px"}}}%%
+flowchart LR
+    subgraph Client["Client — Browser"]
+        UI["Jinja2 + Bootstrap 5.3<br/>25 templates"]
+        JS["Vanilla JS<br/>product-detail.js"]
+    end
+
+    subgraph Flask["Flask Application (app/)"]
+        FM["Flask-WTF forms<br/>CSRF + validation"]
+        BP["8 Blueprints<br/>auth · products · bookings<br/>seller · admin · payments<br/>customer · main"]
+        SVC["9 service modules<br/>business rules"]
+        EXT["Extensions<br/>SQLAlchemy · Migrate<br/>Login · CSRF"]
+    end
+
+    subgraph Data["Data layer"]
+        DB[("MySQL dev ·<br/>PostgreSQL prod")]
+        UP["uploads/products/<br/>Pillow-validated"]
+    end
+
+    subgraph Ext["External boundaries"]
+        MAIL["Console mailer<br/>utils/mailer.py"]
+        GW["Simulated gateway<br/>HMAC-SHA256 signed"]
+    end
+
+    UI --> JS
+    JS -->|"GET / POST"| FM --> BP --> SVC --> EXT --> DB
+    SVC --> UP
+    SVC -.-> MAIL
+    SVC -.-> GW
+    BP -->|"render_template"| UI

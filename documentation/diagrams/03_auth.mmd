@@ -1,0 +1,23 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#e8f0fe", "primaryTextColor": "#0d1b33", "primaryBorderColor": "#2f6fed", "lineColor": "#5b7ba6", "secondaryColor": "#f4f6fa", "tertiaryColor": "#ffffff", "fontFamily": "Segoe UI, Arial", "fontSize": "14px"}}}%%
+flowchart TB
+    subgraph Login["Login — POST /auth/login"]
+        A1["LoginForm validates<br/>identifier + password"] --> A2{"Rate limited?<br/>10 fails / 900 s per id"}
+        A2 -- "yes" --> A3["HTTP 429 + flash"]
+        A2 -- "no" --> A4["auth_service.authenticate()"]
+        A4 --> A5{"User + password OK?"}
+        A5 -- "no" --> A6["Record failure<br/>vague error (no enumeration)"]
+        A5 -- "yes" --> A7["login_user(remember?)<br/>clear failures · last_login"]
+        A7 --> A8{"next= parameter<br/>local path only?<br/>/ not // no backslash"}
+        A8 -- "yes" --> A9["redirect(next)"]
+        A8 -- "no" --> A10["redirect(home)"]
+    end
+
+    subgraph Session["Every later request"]
+        B1["Session cookie<br/>HttpOnly · SameSite=Lax<br/>Secure in production"] --> B2["login_manager.user_loader<br/>loads User by id"]
+        B2 --> B3{"is_active?"}
+        B3 -- "no" --> B4["returns None → logged out"]
+        B3 -- "yes" --> B5["@login_required OK"]
+        B5 --> B6{"@roles_required<br/>ADMIN / SELLER / CUSTOMER"}
+        B6 -- "wrong role" --> B7["HTTP 403 (no data shown)"]
+        B6 -- "right role" --> B8["View runs"]
+    end

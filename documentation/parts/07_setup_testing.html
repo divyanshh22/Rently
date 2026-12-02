@@ -1,0 +1,166 @@
+<!-- ==================== 13. SETUP & DEPLOYMENT ==================== -->
+<h2 id="sec-13">13. Local Setup, Deployment and Operations</h2>
+
+<h3>13.1 Run it locally (development = MySQL)</h3>
+
+:::code path=README.md lang=bash
+# 1. Create and activate a virtual environment (Python 3.13)
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # macOS / Linux
+
+# 2. Install dependencies
+pip install -r requirements.txt
+
+# 3. Configure .env  (copy .env.example → .env)
+#    DB_USER, DB_PASSWORD, DB_HOST, DB_PORT, DB_NAME=rental_marketplace
+#    SECRET_KEY=change-me
+
+# 4. Create the database, run migrations, seed demo data
+flask db upgrade
+flask seed
+
+# 5. Start the dev server
+set FLASK_APP=run.py            # $env:FLASK_APP='run.py' on PowerShell
+set APP_CONFIG=development
+python run.py                   # → http://127.0.0.1:5000
+:::
+
+<p><strong>Demo accounts</strong> created by <code>flask seed</code>
+(development only):</p>
+<table class="compact">
+  <thead><tr><th style="width:32%">E-mail</th><th style="width:24%">Password</th><th style="width:18%">Role</th><th>Use it to test</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">admin@rently.test</td><td class="mono">admin12345</td><td>ADMIN</td><td>moderation, refunds</td></tr>
+    <tr><td class="mono">seller1@rently.test</td><td class="mono">demo12345</td><td>SELLER</td><td>listings, approvals</td></tr>
+    <tr><td class="mono">seller2@rently.test</td><td class="mono">demo12345</td><td>SELLER</td><td>second owner</td></tr>
+    <tr><td class="mono">renter1@rently.test</td><td class="mono">demo12345</td><td>CUSTOMER</td><td>booking, paying, reviewing</td></tr>
+    <tr><td class="mono">renter2@rently.test</td><td class="mono">demo12345</td><td>CUSTOMER</td><td>second renter</td></tr>
+  </tbody>
+</table>
+
+<h3>13.2 Three environments, one codebase</h3>
+<table class="compact">
+  <thead><tr><th style="width:21%">Config</th><th style="width:23%">Database</th><th style="width:30%">Notable settings</th><th>Used by</th></tr></thead>
+  <tbody>
+    <tr><td><code>DevelopmentConfig</code></td><td>MySQL (<code>DB_*</code> env vars)</td><td>DEBUG on, console mailer prints bodies, seeded demo users</td><td><code>python run.py</code> locally</td></tr>
+    <tr><td><code>TestingConfig</code></td><td>In-memory SQLite, fresh per test</td><td>WTF CSRF disabled in tests, isolated app instance</td><td>Pytest / CI</td></tr>
+    <tr><td><code>ProductionConfig</code></td><td>PostgreSQL via <code>DATABASE_URL</code> (Render <code>fromDatabase</code>)</td><td>DEBUG off, secure cookies, https scheme, <code>BASE_URL</code> for links, MySQL fallback via <code>_production_uri()</code> normalisation</td><td>Render</td></tr>
+  </tbody>
+</table>
+
+<h3>13.3 CI pipeline — <span class="mono">.github/workflows/ci-cd.yml</span></h3>
+<ol>
+  <li>Trigger on push / PR to <code>main</code> (+ manual dispatch).</li>
+  <li>Python 3.13 with pip caching → install <code>requirements.txt</code>.</li>
+  <li><code>python -m compileall -q app run.py config.py</code> — syntax gate.</li>
+  <li><code>python -m pytest tests/ -q</code> — the full 213-test suite.</li>
+  <li><strong>Template + asset smoke test</strong> — every Jinja template is
+      loaded and compiled, and an upload round-trip is exercised: broken
+      templates fail the build before they reach users.</li>
+  <li>Main branch only: trigger the Render deploy hook.</li>
+</ol>
+
+<h3>13.4 Production on Render</h3>
+
+<figure>
+  <img src="../diagrams/07_deployment.png" alt="Deployment pipeline">
+  <figcaption>Figure 7 — From local development through GitHub Actions to the Render
+  production service with managed PostgreSQL.</figcaption>
+</figure>
+
+:::code path=render.yaml lang=yaml
+services:
+  - type: web
+    name: rental-marketplace
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: 'off'          # deploys run manually / via deploy hook
+    buildCommand: pip install -r requirements.txt
+    startCommand: >-
+      flask --app run db upgrade &&
+      flask --app run seed &&
+      gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 120 run:app
+    healthCheckPath: /
+:::
+
+<ul>
+  <li><strong>Database</strong> — a Render-managed PostgreSQL 18 instance is
+      wired in via <code>fromDatabase</code>; <code>DATABASE_URL</code> is
+      resolved at sync time and <em>never appears in Git</em>.</li>
+  <li><strong>Boot sequence</strong> — migrate → idempotent seed → gunicorn
+      (2 workers, 120 s timeout).</li>
+  <li><strong>Seed guard</strong> — <code>SEED_DEMO_USERS=0</code> keeps demo
+      accounts out of hardened production while still seeding categories.</li>
+  <li><strong>Secrets</strong> — <code>SECRET_KEY</code>,
+      <code>BASE_URL</code>, DB credentials are Render env vars; local
+      <code>.env</code> is git-ignored.</li>
+  <li><strong>URI normalisation</strong> — <code>_production_uri()</code>
+      converts legacy <code>postgres://</code> → <code>postgresql+psycopg://</code>
+      (and <code>mysql://</code> → <code>mysql+pymysql://</code>) so driver
+      mismatches never crash boot.</li>
+</ul>
+
+<!-- ==================== 14. TESTING ==================== -->
+<h2 id="sec-14">14. Testing Strategy</h2>
+
+<p class="lead"><strong>213 tests · 8 files · 90 % statement coverage ·
+all passing</strong> (last full run: 213 passed, 28 warnings, 190.71 s).</p>
+
+<h3>14.1 Test architecture</h3>
+<p>Every test gets a <strong>fresh application</strong> with an in-memory
+SQLite database (<code>TestingConfig</code>) — tests never touch development
+MySQL or production data. Two pieces of infrastructure make this reliable:</p>
+<ul>
+  <li><code>_FreshUserClient</code> — a custom test client that resets
+      Flask-Login's cached <code>g._login_user</code> before each request, so
+      logging in as a different user mid-test actually works.</li>
+  <li><code>login()</code> helper — logs out first, then logs in with the given
+      credentials, preventing session bleed between tests.</li>
+</ul>
+
+:::code path=tests/conftest.py lang=python
+# Layout of this suite:
+#     test_auth.py             registration / login / logout / password reset
+#     test_products.py         browsing, visibility, wishlist, media
+#     test_bookings.py         quote -> create -> lifecycle -> permissions
+#     test_payments.py         charging, verification, refunds, payouts
+#     test_rbac.py             role + ownership access-control matrix
+#     test_pricing_availability.py  pure pricing math + overlap rules
+#     test_forms_boundary.py   input validation / boundary / upload tests
+#     test_security.py         headers, CSRF, open redirect, rate limit, config
+:::
+
+<h3>14.2 Suite breakdown</h3>
+<table class="compact">
+  <thead><tr><th style="width:34%">File</th><th style="width:12%">Tests</th><th>What it proves</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">test_auth.py</td><td>39</td><td>Registration validation, login by e-mail/username, logout, password reset token lifecycle, profile &amp; change-password flows</td></tr>
+    <tr><td class="mono">test_bookings.py</td><td>39</td><td>Quote accuracy, creation, full state machine, permissions per actor, audit history, cancel reasons</td></tr>
+    <tr><td class="mono">test_products.py</td><td>31</td><td>Browse filters/search/sort/pagination, visibility rules (PENDING/hidden 404), wishlist toggle, media serving</td></tr>
+    <tr><td class="mono">test_forms_boundary.py</td><td>27</td><td>Field lengths, regexes, number ranges, date edges, upload validation (fake images, oversize, bad extension)</td></tr>
+    <tr><td class="mono">test_pricing_availability.py</td><td>24</td><td>Pure pricing math (months/weeks/days, Decimal rounding) and overlap rules incl. blocked dates</td></tr>
+    <tr><td class="mono">test_payments.py</td><td>21</td><td>Charge success/decline, signature/amount mismatch rejection, double-charge protection, refund lifecycle</td></tr>
+    <tr><td class="mono">test_security.py</td><td>17</td><td>Security headers, CSRF enforcement, open-redirect rejection, login rate limit (429), config correctness, seed guard</td></tr>
+    <tr><td class="mono">test_rbac.py</td><td>15</td><td>Role × endpoint access matrix — 403/404 for every wrong role/owner combination</td></tr>
+    <tr><td><strong>Total</strong></td><td><strong>213</strong></td><td><strong>90 % coverage · CI-gated on every push/PR</strong></td></tr>
+  </tbody>
+</table>
+
+<h3>14.3 Running the suite</h3>
+:::code path=tests lang=bash
+python -m pytest tests/ -q                # full suite
+python -m pytest tests/test_payments.py -q   # one file
+python -m pytest tests/ -q -k "refund"    # by keyword
+:::
+
+<div class="plain">
+  <span class="lbl">Regression discipline</span>
+  <p>The Phase-8 audit found and fixed <strong>13 issues</strong> (Critical →
+  Low); <em>each fix landed with a regression test first</em>, and the whole
+  suite was re-run after every batch. The audit report
+  (<span class="mono">audit_report.md</span>) records the evidence and health
+  scores — no test is ever claimed as passing unless it was executed.</p>
+</div>
