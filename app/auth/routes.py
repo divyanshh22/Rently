@@ -1,4 +1,6 @@
 """Authentication routes: register, login, logout, profile, password reset."""
+import time
+
 from flask import (
     current_app,
     flash,
@@ -30,6 +32,50 @@ def _dashboard_url(user: User) -> str:
     homepage. The mapping lives here so Phase 6 only edits this function.
     """
     return url_for("main.index")
+
+
+# --------------------------------------------------------------------------
+# Login brute-force protection
+# --------------------------------------------------------------------------
+# In-memory, per-identifier failure log. Keyed by the normalized
+# identifier so one account cannot be brute-forced; a process-local dict
+# is sufficient for the single web process Render runs (see render.yaml).
+_login_failures: dict[str, list[float]] = {}
+
+
+def clear_login_attempts() -> None:
+    """Drop all recorded failures (tests / manual reset)."""
+    _login_failures.clear()
+
+
+def _rate_limit() -> tuple[int, float] | None:
+    limit = current_app.config.get("LOGIN_RATE_LIMIT")
+    if not limit:
+        return None
+    max_failures, window = limit
+    return int(max_failures), float(window)
+
+
+def _login_blocked(identifier: str) -> bool:
+    """True when this identifier failed too often inside the window."""
+    limit = _rate_limit()
+    if limit is None:
+        return False
+    max_failures, window = limit
+    now = time.monotonic()
+    recent = [t for t in _login_failures.get(identifier, []) if now - t < window]
+    _login_failures[identifier] = recent
+    return len(recent) >= max_failures
+
+
+def _record_login_failure(identifier: str) -> None:
+    if _rate_limit() is None:
+        return
+    _login_failures.setdefault(identifier, []).append(time.monotonic())
+
+
+def _clear_login_failures(identifier: str) -> None:
+    _login_failures.pop(identifier, None)
 
 
 # --------------------------------------------------------------------------
@@ -69,21 +115,40 @@ def login():
 
     form = LoginForm()
     if form.validate_on_submit():
+        identifier = (form.identifier.data or "").strip().lower()
+        if _login_blocked(identifier):
+            flash(
+                "Too many failed attempts. Please wait a few minutes "
+                "and try again.",
+                "error",
+            )
+            return render_template("auth/login.html", form=form), 429
         user, error = auth_service.authenticate(
             form.identifier.data, form.password.data
         )
         if user is None:
+            _record_login_failure(identifier)
             flash(error, "error")
         else:
+            _clear_login_failures(identifier)
             login_user(user, remember=form.remember.data)
             user.last_login = auth_service.utcnow()
             from app.extensions import db
 
             db.session.commit()
             flash(f"Welcome back, {user.full_name}!", "success")
-            # Only allow local redirects (never an attacker-controlled site)
+            # Only allow local redirects (never an attacker-controlled site).
+            # Browsers normalise "\" to "/" in Locations, so "/\evil.com"
+            # would become the protocol-relative "//evil.com" — reject
+            # backslashes, control chars and "//" outright.
             next_url = request.args.get("next")
-            if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+            if (
+                next_url
+                and next_url.startswith("/")
+                and not next_url.startswith("//")
+                and "\\" not in next_url
+                and not any(c in next_url for c in "\r\n\t")
+            ):
                 return redirect(next_url)
             return redirect(_dashboard_url(user))
 
@@ -145,7 +210,18 @@ def forgot_password():
         user = User.query.filter_by(email=form.email.data.strip().lower()).first()
         if user is not None and user.is_active:
             raw_token = auth_service.create_reset_token(user)
-            reset_url = url_for("auth.reset_password", token=raw_token, _external=True)
+            # Build the link from BASE_URL when configured: url_for's
+            # _external uses the request Host header, which an attacker
+            # can poison so the victim's inbox carries a link to a
+            # server they control (with the valid token in it).
+            reset_path = url_for("auth.reset_password", token=raw_token)
+            base = (current_app.config.get("BASE_URL") or "").rstrip("/")
+            reset_url = (
+                f"{base}{reset_path}"
+                if base
+                else url_for("auth.reset_password", token=raw_token,
+                             _external=True)
+            )
             send_mail(
                 user.email,
                 "Reset your Rently password",
@@ -153,6 +229,7 @@ def forgot_password():
                 f"Choose a new password within {auth_service.RESET_TOKEN_TTL_MINUTES} "
                 f"minutes:\n\n{reset_url}\n\n"
                 "If you did not request this, ignore this message.",
+                sensitive=True,  # body contains a raw reset token
             )
         # Same message either way → attackers can't probe which e-mails exist
         flash("If that e-mail exists, a reset link has been sent.", "success")
@@ -168,7 +245,7 @@ def reset_password(token):
 
     form = ResetPasswordForm()
     if form.validate_on_submit():
-        ok, message = auth_service.reset_password(token, form.new_password.data)
+        ok, message = auth_service.reset_password(token, form.password.data)
         flash(message, "success" if ok else "error")
         if ok:
             return redirect(url_for("auth.login"))

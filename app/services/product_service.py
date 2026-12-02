@@ -103,15 +103,28 @@ def owned_product_or_none(product_id: int, user) -> Product | None:
 # ---------------------------------------------------------------------------
 # Gallery images
 # ---------------------------------------------------------------------------
+# Mirrors the promise in ProductImageForm: "max 8 total".
+MAX_IMAGES_PER_PRODUCT = 8
+
+
 def add_product_images(product: Product, files) -> list:
     """Validate, store and link upload images. Returns saved records."""
     saved = []
-    next_order = (
+    files = [f for f in files if f and f.filename]
+    # Enforced server-side: the browser-side hint is not a control.
+    if len(product.images) + len(files) > MAX_IMAGES_PER_PRODUCT:
+        raise ValueError(
+            f"A listing can have at most {MAX_IMAGES_PER_PRODUCT} images."
+        )
+    # max() is None for a gallery with no rows, but 0 for a product whose
+    # only image sits at sort_order 0 — `or 0` would restart at 0 and
+    # trip the (product_id, sort_order) UNIQUE constraint.
+    max_order = (
         db.session.query(db.func.max(ProductImage.sort_order))
         .filter_by(product_id=product.id)
         .scalar()
-        or 0
     )
+    next_order = 0 if max_order is None else max_order + 1
     for file in files:
         if not file or not file.filename:
             continue
@@ -170,9 +183,12 @@ def busy_product_ids(product_ids: list[int]) -> set[int]:
 
 def is_bookable(product: Product, start: date, end: date) -> bool:
     """Check calendar availability + product availability status."""
-    if product.approval_status != Product.APPROVED or not product.is_active:
+    if not availability_service.is_bookable(product):
         return False
-    return availability_service.is_bookable(product, start, end)
+    # availability_service.is_bookable takes only the product — the date
+    # range belongs to conflict_error (passing it through crashed with a
+    # TypeError the moment this helper was called).
+    return availability_service.conflict_error(product.id, start, end) is None
 
 
 # ---------------------------------------------------------------------------

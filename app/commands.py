@@ -10,6 +10,8 @@ Demo accounts (development only):
     renter1@rently.test   / demo12345       CUSTOMER
     renter2@rently.test   / demo12345       CUSTOMER
 """
+import os
+
 import click
 from flask.cli import with_appcontext
 
@@ -230,9 +232,22 @@ def _seed_reviews(products: dict[str, Product], users: dict[str, User]) -> None:
 @click.command("seed")
 @with_appcontext
 def seed_command():
-    """Create roles, categories, demo users, products and reviews."""
+    """Create roles, categories, demo users, products and reviews.
+
+    Set SEED_DEMO_USERS=0 to seed ONLY roles and categories — useful for
+    a hardened production instance that must not ship accounts with
+    known passwords (the demo needs the accounts, so this is opt-out).
+    """
     ensure_roles()
     cats = _seed_categories()
+    if os.environ.get("SEED_DEMO_USERS", "1").strip().lower() in (
+        "0", "false", "no",
+    ):
+        click.echo(
+            f"Seeded: {len(cats)} categories "
+            "(SEED_DEMO_USERS=0 — no demo users/products created)."
+        )
+        return
     users = _seed_users()
     products = _seed_products(cats, users)
     _seed_reviews(products, users)

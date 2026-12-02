@@ -83,7 +83,13 @@ def create():
         flash("Invalid booking request.", "error")
         return redirect(url_for("products.product_list"))
 
-    product = db.session.get(Product, int(form.product_id.data))
+    # hidden fields are attacker-controlled: a non-numeric id must 404,
+    # never crash int() into a 500
+    try:
+        product_id = int(form.product_id.data)
+    except (TypeError, ValueError):
+        abort(404)
+    product = db.session.get(Product, product_id)
     if product is None:
         abort(404)
 
@@ -154,6 +160,10 @@ def detail(reference):
 def cancel(reference):
     booking = booking_service.get_booking(reference, current_user)
     form = CancelBookingForm()
+    # validate_on_submit also re-enables CSRF for this POST in production
+    if not form.validate_on_submit():
+        flash("Invalid cancellation request.", "error")
+        return redirect(url_for("bookings.detail", reference=reference))
     try:
         booking_service.transition(
             booking, "cancel", current_user, reason=form.reason.data

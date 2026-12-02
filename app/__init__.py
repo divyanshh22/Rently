@@ -26,6 +26,7 @@ def create_app(config_name: str | None = None) -> Flask:
     _init_extensions(app)
     _register_blueprints(app)
     _register_error_handlers(app)
+    _register_security_headers(app)
     _register_shell_context(app)
 
     from app.commands import register_commands
@@ -101,6 +102,23 @@ def _register_error_handlers(app: Flask) -> None:
     def internal_error(_e):
         db.session.rollback()  # never leave a broken transaction open
         return render_template("errors/500.html"), 500
+
+
+def _register_security_headers(app: Flask) -> None:
+    """Hardening headers on every response, error pages included.
+
+    setdefault keeps them overridable per-response if a view ever needs
+    to relax one (none do today).
+    """
+
+    @app.after_request
+    def set_security_headers(response):
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault(
+            "Referrer-Policy", "strict-origin-when-cross-origin"
+        )
+        return response
 
 
 def _register_shell_context(app: Flask) -> None:

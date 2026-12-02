@@ -32,7 +32,7 @@ class RegisterForm(FlaskForm):
             Regexp(USERNAME_RE, message="3-30 characters: letters, numbers, underscore."),
         ],
     )
-    email = StringField("E-mail", validators=[DataRequired(), Email(), Length(max=120)])
+    email = StringField("E-mail", validators=[DataRequired(), Email(test_environment=True), Length(max=120)])
     phone = StringField("Phone (optional)", validators=[Optional(), Length(max=20)])
     location = StringField("City (optional)", validators=[Optional(), Length(max=100)])
     password = PasswordField(
@@ -69,7 +69,7 @@ class LoginForm(FlaskForm):
 
 
 class ForgotPasswordForm(FlaskForm):
-    email = StringField("E-mail", validators=[DataRequired(), Email(), Length(max=120)])
+    email = StringField("E-mail", validators=[DataRequired(), Email(test_environment=True), Length(max=120)])
     submit = SubmitField("Send reset link")
 
 

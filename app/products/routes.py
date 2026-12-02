@@ -199,7 +199,12 @@ def create_review(slug):
 
     from app.models import RentalBooking
 
-    booking = db.session.get(RentalBooking, int(form.booking_id.data))
+    # hidden field is attacker-controlled: non-numeric must 404, not 500
+    try:
+        booking_id = int(form.booking_id.data)
+    except (TypeError, ValueError):
+        abort(404)
+    booking = db.session.get(RentalBooking, booking_id)
     if booking is None or booking.product_id != product.id:
         abort(404)
 

@@ -88,10 +88,20 @@ class Config:
     MAX_CONTENT_LENGTH = 8 * 1024 * 1024  # 8 MB hard limit per request
     ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
+    # Canonical public origin (e.g. https://rental-marketplace.onrender.com).
+    # Password-reset links are built from it so a poisoned Host header
+    # can never point victims at an attacker-controlled server (M-1).
+    BASE_URL = os.environ.get("BASE_URL", "").rstrip("/")
+
     # --- Session / cookie security ---
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     REMEMBER_COOKIE_HTTPONLY = True
+    PREFERRED_URL_SCHEME = "http"   # production overrides to https
+
+    # --- Login brute-force protection ---
+    # (max failed attempts, window seconds) per identifier; None disables.
+    LOGIN_RATE_LIMIT = (10, 900)
 
     # --- Pagination defaults ---
     PRODUCTS_PER_PAGE = 12
@@ -118,11 +128,14 @@ class TestingConfig(Config):
     WTF_CSRF_ENABLED = False          # CSRF tokens are tested separately
     SESSION_COOKIE_SECURE = False
     SERVER_NAME = "localhost"         # allows url_for() outside a request
+    LOGIN_RATE_LIMIT = None           # tests opt in explicitly
 
 
 class ProductionConfig(Config):
     DEBUG = False
     SESSION_COOKIE_SECURE = True      # cookies only sent over HTTPS
+    REMEMBER_COOKIE_SECURE = True     # remember-me as hardened as session
+    PREFERRED_URL_SCHEME = "https"    # behind Render's TLS proxy
 
     @classmethod
     def init_app(cls, app):
