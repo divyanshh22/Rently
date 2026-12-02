@@ -1282,3 +1282,47 @@ a {
   cursor: pointer;
   font-size: 1.1rem;
 }
+
+/* ---------------- About page ----------------
+   Reuses .hero / .section / .step / .benefit from above; only the
+   layout wrappers below are page-specific. */
+.about-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.about-cta.center {
+  justify-content: center;
+  margin-top: 34px;
+}
+
+.about-prose {
+  max-width: 760px;
+  margin: 0 auto;
+  color: var(--ink-soft);
+  font-size: 1.06rem;
+  line-height: 1.8;
+}
+
+.about-prose p {
+  margin: 0 0 16px;
+}
+
+/* Auto-fit: 4-up on desktop, 3/2 on tablets, 1 on phones — no extra
+   media queries needed (responsive by construction). */
+.card-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 20px;
+}
+
+.about-credits {
+  padding: 34px 16px 44px;
+  color: var(--ink);
+  background: var(--surface-muted);
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-weight: 650;
+}

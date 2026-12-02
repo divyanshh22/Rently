@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}About Rently — Rent anything from people near you{% endblock %}
+
+{% block content %}
+{# ================= HERO (same styles as the homepage) ================= #}
+<section class="hero">
+  <div class="container hero-inner">
+    <span class="hero-eyebrow">About Rently</span>
+    <h1 class="hero-title">Rent more,<br>own less.</h1>
+    <p class="hero-sub">
+      Rently is a rental marketplace that makes it easier to rent useful items
+      from people nearby — cameras, furniture, tools and everyday equipment.
+    </p>
+    <div class="about-cta">
+      <a class="btn btn-accent" href="{{ url_for('products.product_list') }}">Browse products</a>
+      <a class="btn btn-outline-secondary" href="#how-rently-works">How it works</a>
+    </div>
+  </div>
+</section>
+
+{# ================= ABOUT ================= #}
+<section class="section" id="about-rently">
+  <div class="container">
+    <div class="section-head center">
+      <div>
+        <h2 class="section-title">About Rently</h2>
+        <p class="section-sub">
+          Simple, convenient and accessible renting — for the days you actually need things.
+        </p>
+      </div>
+    </div>
+
+    <div class="about-prose">
+      <p>Rently is a rental marketplace that makes it easier to rent useful items from people nearby.</p>
+      <p>From cameras and furniture to tools and everyday equipment, Rently helps people find what they need without having to purchase it.</p>
+      <p>Our goal is to make renting simple, convenient, and accessible by connecting people who have items to share with people who need them.</p>
+      <p>Whether you need something for a day, a weekend, or a longer period, Rently provides a convenient way to discover available items and arrange rentals.</p>
+    </div>
+  </div>
+</section>
+
+{# ================= HOW RENTLY WORKS ================= #}
+<section class="section section-alt" id="how-rently-works">
+  <div class="container">
+    <div class="section-head center">
+      <div>
+        <h2 class="section-title">How Rently works</h2>
+        <p class="section-sub">Four simple steps between you and the item you need.</p>
+      </div>
+    </div>
+
+    <div class="card-row">
+      <div class="step">
+        <span class="step-num">1</span>
+        <h3>Discover</h3>
+        <p>Browse available items and find something that suits your needs.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">2</span>
+        <h3>Connect</h3>
+        <p>Explore the listing details and connect with the person offering the item.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">3</span>
+        <h3>Rent</h3>
+        <p>Arrange the rental and use the item for the period you need.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">4</span>
+        <h3>Return</h3>
+        <p>Return the item according to the agreed rental terms.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ================= WHY RENTLY ================= #}
+<section class="section" id="why-rently">
+  <div class="container">
+    <div class="section-head center">
+      <div>
+        <h2 class="section-title">Why Rently</h2>
+        <p class="section-sub">A convenient alternative to buying things you only need now and then.</p>
+      </div>
+    </div>
+
+    <div class="card-row">
+      <div class="benefit">
+        <span class="benefit-icon"><i class="bi bi-handbag"></i></span>
+        <h3>Rent, don't buy</h3>
+        <p>Access useful items without purchasing them.</p>
+      </div>
+      <div class="benefit">
+        <span class="benefit-icon"><i class="bi bi-search"></i></span>
+        <h3>Fits every need</h3>
+        <p>Find items that suit different needs and occasions.</p>
+      </div>
+      <div class="benefit">
+        <span class="benefit-icon"><i class="bi bi-arrow-repeat"></i></span>
+        <h3>Put items to work</h3>
+        <p>Make better use of items that people already own.</p>
+      </div>
+      <div class="benefit">
+        <span class="benefit-icon"><i class="bi bi-calendar-check"></i></span>
+        <h3>Buy only when it pays</h3>
+        <p>Discover a convenient alternative to buying things you only need occasionally.</p>
+      </div>
+    </div>
+
+    <div class="about-cta center">
+      <a class="btn btn-accent" href="{{ url_for('products.product_list') }}">Browse available items</a>
+    </div>
+  </div>
+</section>
+
+{# ================= CREDITS — exact required text ================= #}
+<div class="about-credits">Built with ❤️ by Divyansh</div>
+{% endblock %}

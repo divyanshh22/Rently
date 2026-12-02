@@ -1,4 +1,4 @@
-"""Public routes: homepage and safe serving of uploaded product images."""
+"""Public routes: homepage, About page and safe serving of uploaded product images."""
 import os
 
 from flask import abort, current_app, render_template, send_from_directory
@@ -14,6 +14,12 @@ def index():
     # Paint hearts on the grids for logged-in users (one extra query)
     data["wished_ids"] = wishlist_service.wished_ids(current_user)
     return render_template("main/index.html", **data)
+
+
+@bp.route("/about")
+def about():
+    """About page — static content only, no database access."""
+    return render_template("main/about.html")
 
 
 @bp.route("/media/products/<path:filename>")
