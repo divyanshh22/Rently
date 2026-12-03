@@ -51,69 +51,71 @@ USERS = [
 
 # (slug, title, category_slug, seller_no, city, daily, weekly, monthly,
 #  deposit, min_days, max_days, views, description)
+# Prices in ₹/day — realistic Indian rental-market rates. Constraints:
+# weekly < 7 x daily, monthly < 4 x weekly (enforced by DB CHECKs too).
 PRODUCTS = [
     ("macbook-pro-14", "MacBook Pro 14-inch (M3)", "laptops-computers", 1,
-     "Mumbai", 45, 280, 950, 200, 1, 30, 412,
+     "Mumbai", 1200, 7000, 22000, 15000, 1, 30, 412,
      "Apple MacBook Pro 14\" with M3 chip, 16GB RAM and 512GB SSD. Ideal for "
      "developers, video editing and heavy multitasking. Comes with charger and sleeve."),
     ("dell-xps-15", "Dell XPS 15 Creator", "laptops-computers", 1,
-     "Bengaluru", 35, 220, 780, 150, 1, 45, 268,
+     "Bengaluru", 900, 5500, 17000, 10000, 1, 45, 268,
      "Dell XPS 15 with Core i7, 32GB RAM and a stunning 4K OLED display. A "
      "workhorse for designers and remote work sprints."),
     ("sony-a7-iii-kit", "Sony A7 III Kit", "cameras-photography", 1,
-     "Jaipur", 50, 320, 1100, 350, 2, 30, 531,
+     "Jaipur", 1500, 9000, 28000, 25000, 2, 30, 531,
      "Full-frame mirrorless camera with 28-70mm kit lens, 3 batteries, 128GB "
      "card and hard case. Wedding, travel and street photography ready."),
     ("canon-eos-r6", "Canon EOS R6 + 24-105mm", "cameras-photography", 2,
-     "Pune", 45, 290, 990, 300, 2, 21, 377,
+     "Pune", 1400, 8400, 26000, 20000, 2, 21, 377,
      "Canon EOS R6 body with 24-105mm f/4-7.1 lens, perfect for events and "
      "wildlife. Includes strap, charger and padded bag."),
     ("playstation-5", "PlayStation 5 Slim", "gaming-consoles", 1,
-     "Hyderabad", 25, 160, 560, 150, 1, 30, 624,
+     "Hyderabad", 500, 3000, 9500, 8000, 1, 30, 624,
      "PS5 Slim disc edition with one DualSense controller and HDMI cable. "
      "Great for parties, weekend sessions or trying before you buy."),
     ("nintendo-switch-oled", "Nintendo Switch OLED", "gaming-consoles", 2,
-     "Chennai", 18, 115, 400, 100, 1, 45, 489,
+     "Chennai", 350, 2100, 6500, 5000, 1, 45, 489,
      "Switch OLED with dock, two Joy-Cons and a carrying case. Family trips "
      "and couch multiplayer sorted."),
     ("office-chair-ergo", "Ergonomic Office Chair", "furniture", 2,
-     "New Delhi", 12, 70, 240, 60, 7, 90, 156,
+     "New Delhi", 200, 1200, 3500, 2000, 7, 90, 156,
      "Fully adjustable ergonomic chair with lumbar support, breathable mesh "
      "and headrest. Perfect for temporary home-office setups."),
     ("three-seater-sofa", "3-Seater Fabric Sofa", "furniture", 2,
-     "Kolkata", 30, 190, 650, 250, 7, 120, 143,
+     "Kolkata", 400, 2400, 7500, 5000, 7, 120, 143,
      "Modern grey three-seater sofa, easy to assemble and clean. Moving "
      "between apartments or hosting guests for a few weeks."),
     ("iphone-14-pro", "iPhone 14 Pro 256GB", "electronics", 1,
-     "Mumbai", 20, 130, 450, 300, 1, 30, 358,
+     "Mumbai", 400, 2400, 7500, 15000, 1, 30, 358,
      "Unlocked iPhone 14 Pro with case and MagSafe charger. Great as a "
      "backup phone or to test the iOS ecosystem before buying."),
     ("ipad-air-5", "iPad Air 5 + Magic Keyboard", "electronics", 1,
-     "Noida", 15, 95, 330, 200, 1, 45, 247,
+     "Noida", 350, 2100, 6500, 8000, 1, 45, 247,
      "iPad Air 5 with Magic Keyboard and Apple Pencil. Note-taking, drawing "
      "or a light travel laptop replacement."),
     ("mountain-bike-29", "Mountain Bike 29-inch", "sports-equipment", 2,
-     "Dehradun", 18, 115, 400, 120, 1, 21, 302,
+     "Dehradun", 350, 2100, 6500, 3000, 1, 21, 302,
      "Aluminium 29\" mountain bike with hydraulic disc gears, size L. Trail "
      "ready, tuned and cleaned before every rental."),
     ("camping-tent-4p", "4-Person Camping Tent", "sports-equipment", 2,
-     "Rishikesh", 12, 75, 260, 50, 2, 30, 189,
+     "Rishikesh", 300, 1800, 5500, 1500, 2, 30, 189,
      "Waterproof four-person tent with poles, stakes and carry bag. Sets up "
      "in under 10 minutes — festivals and weekends covered."),
     ("bosch-drill-set", "Cordless Drill Set", "tools-machinery", 1,
-     "Pune", 10, 60, 210, 40, 1, 30, 221,
+     "Pune", 150, 900, 2800, 1500, 1, 30, 221,
      "Bosch cordless drill with two batteries, charger and a 40-piece bit "
      "set. Flat-pack assembly and light renovation jobs."),
     ("angle-grinder", "Angle Grinder 125mm", "tools-machinery", 2,
-     "Ahmedabad", 8, 50, 175, 40, 1, 21, 134,
+     "Ahmedabad", 120, 700, 2200, 1000, 1, 21, 134,
      "125mm angle grinder with cutting and grinding discs plus safety "
      "guard. Metalwork and tile cutting, eye protection included."),
     ("fender-stratocaster", "Fender Stratocaster", "musical-instruments", 1,
-     "Kochi", 20, 130, 450, 350, 2, 45, 276,
+     "Kochi", 700, 4200, 13000, 8000, 2, 45, 276,
      "Classic Fender Stratocaster in sunburst with gig bag and cable. "
      "Recordings, gigs or a week of trying one before buying."),
     ("yamaha-psr-keyboard", "Yamaha 61-Key Keyboard", "musical-instruments", 2,
-     "Indore", 15, 95, 330, 120, 1, 60, 167,
+     "Indore", 300, 1800, 5500, 3000, 1, 60, 167,
      "Yamaha 61-key portable keyboard with stand, power supply and "
      "sustain pedal. Lessons, practice and small performances."),
 ]
