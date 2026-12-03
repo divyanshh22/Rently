@@ -35,10 +35,10 @@ def test_category_filter(client):
 
 
 def test_price_range_filter(client):
-    resp = client.get("/products/?min_price=40&max_price=50")
+    resp = client.get("/products/?min_price=1100&max_price=1300")
     assert resp.status_code == 200
-    assert b"MacBook Pro" in resp.data      # 45/day
-    assert b"iPhone 14 Pro" not in resp.data  # 20/day
+    assert b"MacBook Pro" in resp.data      # ₹1200/day
+    assert b"iPhone 14 Pro" not in resp.data  # ₹400/day
 
 
 def test_invalid_price_params_are_ignored(client):
